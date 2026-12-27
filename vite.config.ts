@@ -14,11 +14,11 @@ export default defineConfig(() => {
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg'],
         manifest: {
           id: '/',
-          name: 'Treino Full Body',
-          short_name: 'TreinoFB',
-          description: 'App de treino de musculação Full Body mobile-first offline com periodização de 12 semanas, timer e bi-sets.',
-          theme_color: '#0f172a',
-          background_color: '#0f172a',
+          name: 'Treino Full Body • Longevidade',
+          short_name: 'Full Body',
+          description: 'Treino Full Body A/B em 40 min com pré-hab Squat University, progressão Laércio Refundini e monitoramento articular.',
+          theme_color: '#F6F4EF',
+          background_color: '#F6F4EF',
           display: 'standalone',
           orientation: 'portrait',
           start_url: '/',
@@ -61,11 +61,8 @@ export default defineConfig(() => {
     server: {
       host: '0.0.0.0',
       port: 3000,
-      allowedHosts: true,
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
+      allowedHosts: true as const,
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

@@ -3,272 +3,401 @@ import {
   AppProgramSettings,
   BodyAssessment,
   ExerciseDefinition,
+  HistoricalWorkoutType,
   WorkoutSession,
   WorkoutType,
 } from './types';
 
 const DB_NAME = 'treino_fullbody_db';
 const DB_VERSION = 1;
+export const CURRENT_PROGRAM_VERSION = 2;
 
-// Default initial exercises
+const ytSearch = (q: string) =>
+  `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+
+/**
+ * Novo Plano Full Body A/B — Longevidade & Blindagem Articular (3x/sem • ~39 min)
+ * Combina progressão dupla eficiente (Laércio Refundini) + pré-hab articular (Squat University)
+ */
 export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
-  // Treino A
+  // ==========================================
+  // TREINO A — PRÉ-HAB (SQUAT UNIVERSITY • 6 MIN)
+  // ==========================================
   {
-    id: 'a_puxada_frontal',
+    id: 'a_prehab_toracica',
     workoutType: 'A',
+    phase: 'prehab',
     order: 1,
-    name: 'Puxada frontal',
+    name: 'Extensão Torácica no Banco ou Rolo',
+    defaultSets: 1,
+    minReps: 10,
+    maxReps: 10,
+    isLegExercise: false,
+    isScapulaSensitive: true,
+    tagLabel: 'Mobilidade Torácica',
+    tagTone: 'calm',
+    source: 'Squat University',
+    cue: 'Abre a coluna torácica travada do computador para a escápula deslizar limpa durante todo o treino.',
+    notes: '10 repetições lentas expirando ao estender.',
+    youtubeSearchUrl: ytSearch('Squat University thoracic extension bench foam roller'),
+  },
+  {
+    id: 'a_prehab_scapular_pushup',
+    workoutType: 'A',
+    phase: 'prehab',
+    order: 2,
+    name: 'Scapular Push-Up ou Wall Slide',
+    defaultSets: 2,
+    minReps: 10,
+    maxReps: 10,
+    isLegExercise: false,
+    isScapulaSensitive: true,
+    tagLabel: 'Ativação Serrátil',
+    tagTone: 'calm',
+    source: 'Squat University',
+    cue: 'Ativa o serrátil anterior e tira sobrecarga da espinha da escápula. Mantenha ombros longe das orelhas.',
+    notes: '2 séries de 10 repetições controladas, sem dor.',
+    youtubeSearchUrl: ytSearch('Squat University serratus anterior wall slide scapular push up'),
+  },
+  {
+    id: 'a_prehab_isometria_quad',
+    workoutType: 'A',
+    phase: 'prehab',
+    order: 3,
+    name: 'Isometria Analgésica de Quadríceps',
+    defaultSets: 2,
+    minReps: 35,
+    maxReps: 40,
+    unit: 'seconds',
+    isLegExercise: true,
+    tagLabel: 'Alívio Patelar',
+    tagTone: 'warm',
+    source: 'Squat University',
+    cue: 'Cadeira extensora isométrica em ângulo indolor (~60°) ou Wall Sit alto. Reduz sensibilidade da patela antes do Leg Press.',
+    notes: '2 séries de 35 a 40 segundos sem dor articular.',
+    youtubeSearchUrl: ytSearch('Squat University patellofemoral pain isometric quad wall sit'),
+  },
+
+  // ==========================================
+  // TREINO A — FORÇA EM PARES (~27 MIN)
+  // ==========================================
+  {
+    id: 'a_leg_press',
+    workoutType: 'A',
+    phase: 'strength',
+    order: 1,
+    pairGroup: 1,
+    pairCode: '1A',
+    pairLabel: 'Par 1 • Quadríceps + Costas Horizontal',
+    pairHint: 'Alterne 1A ↔ 1B • Descanso 60–90s entre voltas',
+    name: 'Leg Press 45°',
+    defaultSets: 3,
+    minReps: 10,
+    maxReps: 12,
+    isLegExercise: true,
+    tagLabel: 'Proteção Joelho',
+    tagTone: 'warm',
+    source: 'Laércio Refundini',
+    cue: 'Pés levemente mais altos na plataforma, amplitude confortável (~90°), sem dor aguda e sem tirar o quadril do banco.',
+    notes: 'Amplitude até ~90°. Só progrida carga com dor ≤ 2/10.',
+    youtubeSearchUrl: ytSearch('Laercio Refundini leg press 45 execucao correta joelho'),
+  },
+  {
+    id: 'a_remada_peito_apoiado',
+    workoutType: 'A',
+    phase: 'strength',
+    order: 2,
+    pairGroup: 1,
+    pairCode: '1B',
+    pairLabel: 'Par 1 • Quadríceps + Costas Horizontal',
+    pairHint: 'Alterne 1A ↔ 1B • Descanso 60–90s entre voltas',
+    name: 'Remada com Peito Apoiado (Pegada Neutra)',
     defaultSets: 3,
     minReps: 8,
     maxReps: 12,
     isLegExercise: false,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Puxada frontal execução correta')}`,
-  },
-  {
-    id: 'a_stiff_halteres',
-    workoutType: 'A',
-    order: 2,
-    name: 'Stiff com halteres',
-    defaultSets: 3,
-    minReps: 8,
-    maxReps: 10,
-    isLegExercise: true,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Stiff com halteres execução correta')}`,
+    isScapulaSensitive: true,
+    tagLabel: 'Blindagem Escápula',
+    tagTone: 'calm',
+    source: 'Laércio Refundini',
+    cue: 'Peito firme no apoio da máquina, puxe fechando as escápulas para baixo e para trás — zero encolhimento de trapézio.',
+    notes: 'Excelente para postura de computador sem sobrecarregar lombar.',
+    youtubeSearchUrl: ytSearch('Laercio Refundini remada maquina peito apoiado execucao'),
   },
   {
     id: 'a_supino_inclinado_halteres',
     workoutType: 'A',
+    phase: 'strength',
     order: 3,
-    name: 'Supino inclinado com halteres',
+    pairGroup: 2,
+    pairCode: '2A',
+    pairLabel: 'Par 2 • Peito Seguro + Posterior sem Tração',
+    pairHint: 'Zero Stiff pendurado nos braços • Escápula protegida',
+    name: 'Supino Inclinado com Halteres (30°)',
     defaultSets: 3,
     minReps: 8,
     maxReps: 12,
     isLegExercise: false,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Supino inclinado com halteres execução correta')}`,
+    isScapulaSensitive: true,
+    tagLabel: 'Plano Escapular',
+    tagTone: 'calm',
+    source: 'Laércio Refundini',
+    cue: 'Banco inclinado leve (15–30°), pegada neutra/45° e cotovelos ligeiramente à frente do tronco para proteger o ombro.',
+    youtubeSearchUrl: ytSearch('Laercio Refundini supino inclinado halteres execucao correta ombro'),
   },
   {
-    id: 'a_remada_baixa',
+    id: 'a_cadeira_flexora',
     workoutType: 'A',
+    phase: 'strength',
     order: 4,
-    name: 'Remada baixa',
+    pairGroup: 2,
+    pairCode: '2B',
+    pairLabel: 'Par 2 • Peito Seguro + Posterior sem Tração',
+    pairHint: 'Zero Stiff pendurado nos braços • Escápula protegida',
+    name: 'Cadeira Flexora (ou Mesa Flexora)',
     defaultSets: 3,
     minReps: 10,
     maxReps: 12,
-    bisetGroup: 1,
-    isLegExercise: false,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Remada baixa execução correta')}`,
-  },
-  {
-    id: 'a_elevacao_lateral',
-    workoutType: 'A',
-    order: 5,
-    name: 'Elevação lateral',
-    defaultSets: 3,
-    minReps: 12,
-    maxReps: 15,
-    bisetGroup: 1,
-    isLegExercise: false,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Elevação lateral com halteres execução correta')}`,
+    isLegExercise: true,
+    tagLabel: 'Substitui Stiff',
+    tagTone: 'accent',
+    source: 'Laércio Refundini',
+    cue: 'Fortalece posterior de coxa com 0% de tração pendurada na espinha da escápula. Controle bem a fase excêntrica.',
+    youtubeSearchUrl: ytSearch('Laercio Refundini cadeira flexora mesa flexora execucao correta'),
   },
   {
     id: 'a_face_pull',
     workoutType: 'A',
-    order: 6,
-    name: 'Face pull',
-    defaultSets: 3,
-    minReps: 15,
+    phase: 'strength',
+    order: 5,
+    pairGroup: 3,
+    pairCode: '3A',
+    pairLabel: 'Par 3 • Postura Escapular + Core',
+    pairHint: '2 a 3 séries limpas • foco total em controle',
+    name: 'Face Pull na Polia (Leve)',
+    defaultSets: 2,
+    minReps: 12,
     maxReps: 15,
-    bisetGroup: 2,
     isLegExercise: false,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Face pull execução correta')}`,
+    isScapulaSensitive: true,
+    tagLabel: 'Postura',
+    tagTone: 'calm',
+    source: 'Squat University',
+    cue: 'Puxe leve na direção da testa com ombros baixos. Se rotação externa incomodar hoje, troque por Crucifixo Inverso na máquina.',
+    notes: 'Sem pressa e sem encolher os ombros.',
+    youtubeSearchUrl: ytSearch('Squat University face pull shoulder blade posture'),
   },
   {
     id: 'a_dead_bug',
     workoutType: 'A',
-    order: 7,
-    name: 'Dead bug',
-    defaultSets: 3,
+    phase: 'strength',
+    order: 6,
+    pairGroup: 3,
+    pairCode: '3B',
+    pairLabel: 'Par 3 • Postura Escapular + Core',
+    pairHint: '2 a 3 séries limpas • foco total em controle',
+    name: 'Dead Bug Controlado',
+    defaultSets: 2,
     minReps: 8,
     maxReps: 8,
-    bisetGroup: 2,
     isLegExercise: false,
-    notes: '8 repetições por lado',
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Dead bug exercício execução correta')}`,
+    tagLabel: 'Core & Lombar',
+    tagTone: 'accent',
+    source: 'Squat University',
+    cue: 'Lombar colada no colchonete o tempo todo. Solte o ar devagar ao estender braço e perna opostos.',
+    notes: '8 repetições por lado (peso corporal).',
+    youtubeSearchUrl: ytSearch('Squat University dead bug core stability'),
   },
 
-  // Treino B
+  // ==========================================
+  // TREINO B — PRÉ-HAB (SQUAT UNIVERSITY • 6 MIN)
+  // ==========================================
+  {
+    id: 'b_prehab_open_book',
+    workoutType: 'B',
+    phase: 'prehab',
+    order: 1,
+    name: 'Open Book (Rotação Torácica)',
+    defaultSets: 1,
+    minReps: 8,
+    maxReps: 8,
+    isLegExercise: false,
+    isScapulaSensitive: true,
+    tagLabel: 'Mobilidade Torácica',
+    tagTone: 'calm',
+    source: 'Squat University',
+    cue: 'Deitado de lado com joelhos dobrados, abra o braço devagar acompanhando com o olhar para soltar peitoral e torácica.',
+    notes: '8 repetições lentas por lado.',
+    youtubeSearchUrl: ytSearch('Squat University open book thoracic mobility'),
+  },
+  {
+    id: 'b_prehab_rotacao_externa',
+    workoutType: 'B',
+    phase: 'prehab',
+    order: 2,
+    name: 'Rotação Externa na Polia (Arco Curto)',
+    defaultSets: 2,
+    minReps: 12,
+    maxReps: 12,
+    isLegExercise: false,
+    isScapulaSensitive: true,
+    tagLabel: 'Manguito Seguro',
+    tagTone: 'calm',
+    source: 'Squat University',
+    cue: 'Toalha dobrada entre cotovelo e costela. Carga bem leve, apenas na amplitude 100% sem dor (ou Band Pull-Apart).',
+    notes: '2 séries de 12 por lado — foco em estabilidade, não peso.',
+    youtubeSearchUrl: ytSearch('Squat University shoulder external rotation towel cuff'),
+  },
+  {
+    id: 'b_prehab_touchdown',
+    workoutType: 'B',
+    phase: 'prehab',
+    order: 3,
+    name: 'Touchdown Squat em Step Baixo',
+    defaultSets: 2,
+    minReps: 8,
+    maxReps: 8,
+    isLegExercise: true,
+    tagLabel: 'Estabilidade Joelho',
+    tagTone: 'warm',
+    source: 'Squat University',
+    cue: 'Desça devagar tocando o calcanhar no chão e mantendo o joelho alinhado com o 2º dedo do pé (sem cair para dentro).',
+    notes: '2 séries de 8 por lado em step baixo, controle total.',
+    youtubeSearchUrl: ytSearch('Squat University single leg touchdown squat knee pain'),
+  },
+
+  // ==========================================
+  // TREINO B — FORÇA EM PARES (~27 MIN)
+  // ==========================================
   {
     id: 'b_elevacao_pelvica',
     workoutType: 'B',
+    phase: 'strength',
     order: 1,
-    name: 'Elevação pélvica (hip thrust)',
+    pairGroup: 1,
+    pairCode: '1A',
+    pairLabel: 'Par 1 • Glúteo/Posterior + Costas Vertical',
+    pairHint: 'Alterne 1A ↔ 1B • Descanso 60–90s entre voltas',
+    name: 'Elevação Pélvica na Máquina (Hip Thrust)',
     defaultSets: 3,
     minReps: 8,
     maxReps: 12,
     isLegExercise: true,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Elevação pélvica hip thrust execução correta')}`,
+    tagLabel: 'Zero Tração Ombro',
+    tagTone: 'accent',
+    source: 'Laércio Refundini',
+    cue: 'Segure 1 segundo no topo contraindo glúteo sem hiperestender a lombar. Zero peso pendurado nos ombros.',
+    youtubeSearchUrl: ytSearch('Laercio Refundini elevacao pelvica hip thrust execucao correta'),
   },
   {
-    id: 'b_leg_press',
+    id: 'b_puxada_neutra',
     workoutType: 'B',
+    phase: 'strength',
     order: 2,
-    name: 'Leg press',
-    defaultSets: 3,
-    minReps: 10,
-    maxReps: 12,
-    isLegExercise: true,
-    notes: 'Amplitude até ~90°, sem dor articular.',
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Leg press 45 execução correta 90 graus')}`,
-  },
-  {
-    id: 'b_desenvolvimento_halteres',
-    workoutType: 'B',
-    order: 3,
-    name: 'Desenvolvimento com halteres sentado',
+    pairGroup: 1,
+    pairCode: '1B',
+    pairLabel: 'Par 1 • Glúteo/Posterior + Costas Vertical',
+    pairHint: 'Alterne 1A ↔ 1B • Descanso 60–90s entre voltas',
+    name: 'Puxada Frontal Pegada Neutra',
     defaultSets: 3,
     minReps: 8,
     maxReps: 12,
     isLegExercise: false,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Desenvolvimento com halteres sentado execução correta')}`,
+    isScapulaSensitive: true,
+    tagLabel: 'Blindagem Escápula',
+    tagTone: 'calm',
+    source: 'Laércio Refundini',
+    cue: 'Use triângulo ou barra neutra. Inicie deprimindo as escápulas para baixo antes de puxar os cotovelos.',
+    youtubeSearchUrl: ytSearch('Laercio Refundini puxada frente pegada neutra triangulo execucao'),
   },
   {
-    id: 'b_remada_peito_apoiado',
+    id: 'b_box_squat',
     workoutType: 'B',
-    order: 4,
-    name: 'Remada com peito apoiado no banco',
+    phase: 'strength',
+    order: 3,
+    pairGroup: 2,
+    pairCode: '2A',
+    pairLabel: 'Par 2 • Joelho Funcional + Ombro Seguro',
+    pairHint: 'Amplitude confortável e empurrada no plano escapular',
+    name: 'Agachamento no Banco (Box Squat)',
     defaultSets: 3,
     minReps: 10,
     maxReps: 12,
-    bisetGroup: 1,
-    isLegExercise: false,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Remada peito apoiado no banco execução correta')}`,
+    isLegExercise: true,
+    tagLabel: 'Proteção Joelho',
+    tagTone: 'warm',
+    source: 'Squat University',
+    cue: 'Sente com controle sem despencar no banco, joelhos seguindo a linha dos pés. Progrida carga só com dor ≤ 2/10.',
+    notes: 'Altura confortável sem agachamento profundo.',
+    youtubeSearchUrl: ytSearch('Squat University box squat knee pain control'),
   },
   {
-    id: 'b_crucifixo_inverso',
+    id: 'b_desenvolvimento_escapular',
     workoutType: 'B',
-    order: 5,
-    name: 'Crucifixo inverso',
+    phase: 'strength',
+    order: 4,
+    pairGroup: 2,
+    pairCode: '2B',
+    pairLabel: 'Par 2 • Joelho Funcional + Ombro Seguro',
+    pairHint: 'Amplitude confortável e empurrada no plano escapular',
+    name: 'Desenvolvimento no Plano Escapular',
     defaultSets: 3,
-    minReps: 12,
-    maxReps: 15,
-    bisetGroup: 1,
+    minReps: 8,
+    maxReps: 12,
     isLegExercise: false,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Crucifixo inverso com halteres execução correta')}`,
+    isScapulaSensitive: true,
+    tagLabel: 'Plano Escapular',
+    tagTone: 'calm',
+    source: 'Laércio Refundini',
+    cue: 'Halteres sentado ou máquina convergente com pegada neutra e cotovelos 30° à frente do corpo (muito mais seguro pro ombro).',
+    youtubeSearchUrl: ytSearch('Laercio Refundini desenvolvimento halteres plano escapular ombro'),
   },
   {
-    id: 'b_abducao_quadril',
+    id: 'b_cadeira_abdutora',
     workoutType: 'B',
-    order: 6,
-    name: 'Abdução de quadril',
+    phase: 'strength',
+    order: 5,
+    pairGroup: 3,
+    pairCode: '3A',
+    pairLabel: 'Par 3 • Estabilidade de Quadril + Core Lateral',
+    pairHint: 'Base de longevidade articular • controle total',
+    name: 'Cadeira Abdutora',
     defaultSets: 2,
-    minReps: 15,
-    maxReps: 15,
-    bisetGroup: 2,
-    isLegExercise: true,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Cadeira abdutora execução correta')}`,
-  },
-  {
-    id: 'b_prancha',
-    workoutType: 'B',
-    order: 7,
-    name: 'Prancha',
-    defaultSets: 3,
-    minReps: 30,
-    maxReps: 45,
-    unit: 'seconds',
-    bisetGroup: 2,
-    isLegExercise: false,
-    notes: '3 séries de 30 a 45 segundos',
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Prancha abdominal isométrica execução correta')}`,
-  },
-
-  // Treino C
-  {
-    id: 'c_mesa_flexora',
-    workoutType: 'C',
-    order: 1,
-    name: 'Mesa flexora',
-    defaultSets: 3,
-    minReps: 10,
-    maxReps: 12,
-    isLegExercise: true,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Mesa flexora execução correta')}`,
-  },
-  {
-    id: 'c_agachamento_banco_alto',
-    workoutType: 'C',
-    order: 2,
-    name: 'Agachamento no banco alto (sentar e levantar)',
-    defaultSets: 3,
-    minReps: 10,
-    maxReps: 10,
-    isLegExercise: true,
-    notes: 'Sem agachamento profundo. Foco em controle articular.',
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Box squat agachamento na caixa banco alto')}`,
-  },
-  {
-    id: 'c_puxada_pegada_neutra',
-    workoutType: 'C',
-    order: 3,
-    name: 'Puxada com pegada neutra',
-    defaultSets: 3,
-    minReps: 8,
-    maxReps: 10,
-    isLegExercise: false,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Puxada pegada neutra triângulo execução correta')}`,
-  },
-  {
-    id: 'c_supino_reto_maquina',
-    workoutType: 'C',
-    order: 4,
-    name: 'Supino reto na máquina',
-    defaultSets: 3,
-    minReps: 8,
-    maxReps: 12,
-    isLegExercise: false,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Supino reto maquina execução correta')}`,
-  },
-  {
-    id: 'c_elevacao_lateral_cabo',
-    workoutType: 'C',
-    order: 5,
-    name: 'Elevação lateral no cabo',
-    defaultSets: 3,
     minReps: 12,
     maxReps: 15,
-    bisetGroup: 1,
-    isLegExercise: false,
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Elevação lateral na polia cabo execução correta')}`,
+    isLegExercise: true,
+    tagLabel: 'Estabiliza Patela',
+    tagTone: 'warm',
+    source: 'Squat University',
+    cue: 'Tronco firme, movimento controlado sem tranco. Fortalece o glúteo médio, que estabiliza o alinhamento do joelho.',
+    youtubeSearchUrl: ytSearch('Laercio Refundini cadeira abdutora execucao correta gluteo medio'),
   },
   {
-    id: 'c_remada_unilateral_halter',
-    workoutType: 'C',
+    id: 'b_prancha_lateral',
+    workoutType: 'B',
+    phase: 'strength',
     order: 6,
-    name: 'Remada unilateral com halter',
-    defaultSets: 3,
-    minReps: 10,
-    maxReps: 10,
-    bisetGroup: 1,
+    pairGroup: 3,
+    pairCode: '3B',
+    pairLabel: 'Par 3 • Estabilidade de Quadril + Core Lateral',
+    pairHint: 'Base de longevidade articular • controle total',
+    name: 'Prancha Lateral (ou Pallof Press)',
+    defaultSets: 2,
+    minReps: 30,
+    maxReps: 40,
+    unit: 'seconds',
     isLegExercise: false,
-    notes: '10 repetições por lado',
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Remada unilateral com halter serrote execução correta')}`,
-  },
-  {
-    id: 'c_pallof_press',
-    workoutType: 'C',
-    order: 7,
-    name: 'Pallof press',
-    defaultSets: 3,
-    minReps: 10,
-    maxReps: 10,
-    bisetGroup: 2,
-    isLegExercise: false,
-    notes: '10 repetições por lado',
-    youtubeSearchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent('Pallof press na polia execução correta')}`,
+    tagLabel: 'McGill Core',
+    tagTone: 'accent',
+    source: 'Squat University',
+    cue: 'Alinhe ombro, quadril e tornozelo (ou faça com joelhos dobrados para começar). Sem deixar o quadril cair.',
+    notes: '30 a 40 segundos por lado (ou Pallof Press 10/lado).',
+    youtubeSearchUrl: ytSearch('Squat University McGill side plank core stability'),
   },
 ];
 
 export const DEFAULT_SETTINGS: AppProgramSettings = {
+  programVersion: CURRENT_PROGRAM_VERSION,
   startDate: new Date().toISOString().split('T')[0],
   currentWeek: 1,
   restTimerDurationSeconds: 75,
@@ -290,7 +419,7 @@ export const INITIAL_ASSESSMENT: BodyAssessment = {
   bodyFatPercent: 23,
   fatMassKg: 18.4,
   leanMassKg: 61.6,
-  notes: 'Avaliação Inicial do Programa Full Body 12 Semanas.',
+  notes: 'Avaliação Inicial do Programa Full Body Longevidade.',
 };
 
 /**
@@ -334,36 +463,67 @@ class StorageService {
     return this.dbPromise;
   }
 
-  // Initialize defaults if empty
-  async initializeDefaults(): Promise<void> {
+  private async clearExercises(): Promise<void> {
     try {
       const db = await this.getDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('exercises', 'readwrite');
+        const store = tx.objectStore('exercises');
+        const req = store.clear();
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    } catch {
+      localStorage.removeItem('fb_exercises');
+    }
+  }
 
-      // Check settings
+  // Initialize defaults and auto-migrate v1 (ABC) -> v2 (Full Body A/B Longevidade) without losing workouts/assessments
+  async initializeDefaults(): Promise<void> {
+    try {
       const settings = await this.getSettings();
-      if (!settings) {
-        await this.saveSettings(DEFAULT_SETTINGS);
-      }
-
-      // Check exercises
       const exercises = await this.getAllExercises();
-      if (exercises.length === 0) {
-        for (const ex of DEFAULT_EXERCISES) {
-          await this.saveExercise(ex);
+      const needsProgramMigration =
+        !settings?.programVersion ||
+        settings.programVersion < CURRENT_PROGRAM_VERSION ||
+        exercises.length === 0 ||
+        exercises.some((e) => !e.phase || !e.source);
+
+      if (needsProgramMigration) {
+        // Preserve any custom video URLs matched by exercise name
+        const savedVideosByName = new Map<string, string>();
+        for (const oldEx of exercises) {
+          if (oldEx.customVideoUrl) {
+            savedVideosByName.set(oldEx.name.toLowerCase(), oldEx.customVideoUrl);
+          }
         }
+
+        await this.clearExercises();
+        for (const ex of DEFAULT_EXERCISES) {
+          const customVideoUrl = savedVideosByName.get(ex.name.toLowerCase());
+          await this.saveExercise(customVideoUrl ? { ...ex, customVideoUrl } : ex);
+        }
+
+        await this.saveSettings({
+          ...DEFAULT_SETTINGS,
+          ...settings,
+          programVersion: CURRENT_PROGRAM_VERSION,
+        });
       }
 
-      // Check assessments
       const assessments = await this.getAllAssessments();
       if (assessments.length === 0) {
         await this.saveAssessment(INITIAL_ASSESSMENT);
       }
     } catch (e) {
       console.warn('Using LocalStorage fallback for initialization', e);
-      if (!localStorage.getItem('fb_settings')) {
-        localStorage.setItem('fb_settings', JSON.stringify(DEFAULT_SETTINGS));
-      }
-      if (!localStorage.getItem('fb_exercises')) {
+      const rawSettings = localStorage.getItem('fb_settings');
+      const parsedSettings = rawSettings ? JSON.parse(rawSettings) : null;
+      if (!parsedSettings || (parsedSettings.programVersion || 0) < CURRENT_PROGRAM_VERSION) {
+        localStorage.setItem(
+          'fb_settings',
+          JSON.stringify({ ...DEFAULT_SETTINGS, ...parsedSettings, programVersion: CURRENT_PROGRAM_VERSION })
+        );
         localStorage.setItem('fb_exercises', JSON.stringify(DEFAULT_EXERCISES));
       }
       if (!localStorage.getItem('fb_assessments')) {
@@ -565,7 +725,7 @@ class StorageService {
     const assessments = await this.getAllAssessments();
 
     const data: AppBackupData = {
-      version: 1,
+      version: CURRENT_PROGRAM_VERSION,
       exportDate: new Date().toISOString(),
       settings,
       exercises,
@@ -578,14 +738,21 @@ class StorageService {
 
   async importFullBackup(jsonContent: string): Promise<void> {
     const data: AppBackupData = JSON.parse(jsonContent);
-    if (!data.settings || !data.exercises) {
+    if (!data.settings) {
       throw new Error('Arquivo de backup inválido.');
     }
 
-    await this.saveSettings(data.settings);
+    await this.saveSettings({
+      ...DEFAULT_SETTINGS,
+      ...data.settings,
+      programVersion: CURRENT_PROGRAM_VERSION,
+    });
 
-    for (const ex of data.exercises) {
-      await this.saveExercise(ex);
+    if (Array.isArray(data.exercises) && data.exercises.every((e) => e.phase && e.source)) {
+      await this.clearExercises();
+      for (const ex of data.exercises) {
+        await this.saveExercise(ex);
+      }
     }
 
     if (Array.isArray(data.workoutHistory)) {
@@ -605,31 +772,38 @@ class StorageService {
 export const storage = new StorageService();
 
 /**
- * Periodization Helper
- * Semanas 1-2: 2 séries, RIR 3 (3 reps de reserva)
- * Semanas 3-12: 3 séries, RIR 1-2 (1-2 reps de reserva)
- * Semana 7: Deload — metade das séries
+ * Periodization Helper (Laércio Refundini + Regra Articular Squat University)
+ * Semanas 1-2: Retomada & Técnica (2 séries principais, RIR 2-3)
+ * Semanas 3-6 e 8-12: Progressão Dupla (3 séries principais, RIR 1-2)
+ * Semana 7: Deload articular (metade das séries)
  */
 export function getPeriodizationRules(weekNumber: number) {
   const isDeload = weekNumber === 7;
   const isInitialRamp = weekNumber <= 2;
 
-  let rirText = 'Parar com 1–2 repetições sobrando (RIR 1–2)';
-  let targetSetsMultiplier = 1;
+  let phaseTitle = 'Progressão Dupla';
+  let phaseBadge = 'RIR 1–2';
+  let rirText =
+    '3 séries nos principais (1–2 reps de reserva). Só suba carga ao bater o teto de reps com técnica limpa e dor ≤ 2/10.';
 
   if (isInitialRamp) {
-    rirText = 'Adaptação: 2 séries por exercício, parar com 3 repetições sobrando (RIR 3)';
-    targetSetsMultiplier = 2 / 3;
+    phaseTitle = 'Retomada & Técnica';
+    phaseBadge = 'RIR 2–3';
+    rirText =
+      'Adaptação inteligente: 2 séries nos principais sobrando 2–3 repetições. Foco total em execução limpa e zero dor articular.';
   } else if (isDeload) {
-    rirText = 'Semana de Deload: metade das séries habituais para recuperação do SNC e articulações';
-    targetSetsMultiplier = 0.5;
+    phaseTitle = 'Semana de Deload';
+    phaseBadge = 'Recuperação';
+    rirText =
+      'Metade das séries habituais para consolidar tendões, escápula e joelho antes da reta final do ciclo.';
   }
 
   return {
     isDeload,
     isInitialRamp,
+    phaseTitle,
+    phaseBadge,
     rirText,
-    targetSetsMultiplier,
     calculateSetsForExercise: (baseSets: number): number => {
       if (isDeload) {
         return Math.max(1, Math.floor(baseSets / 2));
@@ -650,11 +824,6 @@ export function getYouTubeEmbedUrl(url?: string): string | null {
   if (!url) return null;
   try {
     const trimmed = url.trim();
-    // Patterns:
-    // https://www.youtube.com/watch?v=VIDEO_ID
-    // https://youtu.be/VIDEO_ID
-    // https://www.youtube.com/shorts/VIDEO_ID
-    // https://www.youtube.com/embed/VIDEO_ID
     const regExp =
       /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/;
     const match = trimmed.match(regExp);
@@ -668,11 +837,9 @@ export function getYouTubeEmbedUrl(url?: string): string | null {
 }
 
 /**
- * Calculates next workout in cycle A -> B -> C
+ * Alternates Full Body A <-> B (producing A-B-A / B-A-B across 3x/week)
  */
-export function getNextWorkoutType(lastWorkoutType?: WorkoutType): WorkoutType {
-  if (!lastWorkoutType) return 'A';
+export function getNextWorkoutType(lastWorkoutType?: HistoricalWorkoutType): WorkoutType {
   if (lastWorkoutType === 'A') return 'B';
-  if (lastWorkoutType === 'B') return 'C';
   return 'A';
 }
