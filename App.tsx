@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ArrowRight, Dumbbell } from 'lucide-react';
 import {
   AppProgramSettings,
   BodyAssessment,
@@ -9,6 +10,7 @@ import {
 import {
   DEFAULT_SETTINGS,
   getNextWorkoutType,
+  getPeriodizationRules,
   storage,
 } from './storage';
 import { Navbar, NavTab } from './Navbar';
@@ -17,36 +19,34 @@ import { WorkoutView } from './WorkoutView';
 import { ExercisesView } from './ExercisesView';
 import { AssessmentsView } from './AssessmentsView';
 import { SettingsView } from './SettingsView';
-import { Play, Dumbbell, Flame } from 'lucide-react';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
   const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
 
-  // Application State
   const [settings, setSettings] = useState<AppProgramSettings>(DEFAULT_SETTINGS);
   const [exercises, setExercises] = useState<ExerciseDefinition[]>([]);
   const [workouts, setWorkouts] = useState<WorkoutSession[]>([]);
   const [assessments, setAssessments] = useState<BodyAssessment[]>([]);
 
-  // Active workout state
   const [activeWorkoutType, setActiveWorkoutType] = useState<WorkoutType | null>(null);
+  const [activeInitialPhase, setActiveInitialPhase] = useState<0 | 1 | 2>(0);
 
-  // Load all data from IndexedDB
   const loadData = async () => {
     try {
       await storage.initializeDefaults();
-      const s = await storage.getSettings();
-      const ex = await storage.getAllExercises();
-      const w = await storage.getAllWorkouts();
-      const a = await storage.getAllAssessments();
-
+      const [s, ex, w, a] = await Promise.all([
+        storage.getSettings(),
+        storage.getAllExercises(),
+        storage.getAllWorkouts(),
+        storage.getAllAssessments(),
+      ]);
       setSettings(s);
       setExercises(ex);
       setWorkouts(w);
       setAssessments(a);
     } catch (e) {
-      console.error('Erro ao carregar dados do IndexedDB:', e);
+      console.error('Erro ao carregar dados:', e);
     } finally {
       setLoading(false);
     }
@@ -56,9 +56,9 @@ export default function App() {
     loadData();
   }, []);
 
-  // Handlers
-  const handleStartWorkout = (type: WorkoutType) => {
+  const handleStartWorkout = (type: WorkoutType, initialPhase: 0 | 1 | 2 = 0) => {
     setActiveWorkoutType(type);
+    setActiveInitialPhase(initialPhase);
     setCurrentTab('workout');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -72,9 +72,17 @@ export default function App() {
   };
 
   const handleCancelWorkout = () => {
-    if (confirm('Deseja descartar o treino em andamento? As séries não serão salvas.')) {
+    if (confirm('Deseja sair do treino em andamento? As séries não serão salvas.')) {
       setActiveWorkoutType(null);
       setCurrentTab('dashboard');
+    }
+  };
+
+  const handleDeleteWorkout = async (id: string) => {
+    if (confirm('Deseja excluir este registro de treino?')) {
+      await storage.deleteWorkout(id);
+      const updated = await storage.getAllWorkouts();
+      setWorkouts(updated);
     }
   };
 
@@ -105,23 +113,34 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-300 p-4">
-        <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center animate-bounce mb-3">
-          <Dumbbell className="w-6 h-6 stroke-[2.5]" />
+      <div
+        className="min-h-screen flex flex-col items-center justify-center p-6"
+        style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+      >
+        <div
+          className="w-12 h-12 rounded-2xl flex items-center justify-center mb-3"
+          style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+        >
+          <Dumbbell className="w-6 h-6" />
         </div>
-        <p className="text-sm font-bold text-white">Carregando Treino Full Body...</p>
-        <p className="text-xs text-slate-500 mt-1">Preparando banco local IndexedDB</p>
+        <p className="text-sm font-bold">Preparando Treino Full Body...</p>
+        <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>
+          Carregando seus dados locais offline
+        </p>
       </div>
     );
   }
 
   const lastWorkout = workouts.find((w) => w.completed);
   const nextWorkoutType = getNextWorkoutType(lastWorkout?.workoutType);
+  const periodization = getPeriodizationRules(settings.currentWeek);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-emerald-500 selection:text-slate-950">
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+    >
       <div className="w-full max-w-lg mx-auto flex-1 flex flex-col">
-        {/* Navigation & Header */}
         <Navbar
           currentTab={currentTab}
           onTabChange={(tab) => {
@@ -129,12 +148,11 @@ export default function App() {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           currentWeek={settings.currentWeek}
+          phaseTitle={periodization.phaseTitle}
           isWorkoutActive={!!activeWorkoutType}
         />
 
-        {/* Main Content Area */}
-        <main className="flex-1 p-4">
-          {/* Dashboard Tab */}
+        <main className="flex-1 px-4 pt-4">
           {currentTab === 'dashboard' && (
             <DashboardView
               settings={settings}
@@ -145,92 +163,107 @@ export default function App() {
             />
           )}
 
-          {/* Workout Tab */}
-          {currentTab === 'workout' && (
-            activeWorkoutType ? (
+          {currentTab === 'workout' &&
+            (activeWorkoutType ? (
               <WorkoutView
+                key={`${activeWorkoutType}_${activeInitialPhase}`}
                 workoutType={activeWorkoutType}
+                initialPhase={activeInitialPhase}
                 settings={settings}
                 exercises={exercises}
                 allWorkouts={workouts}
                 onFinishWorkout={handleFinishWorkout}
                 onCancelWorkout={handleCancelWorkout}
+                onToggleSound={() =>
+                  handleUpdateSettings({
+                    ...settings,
+                    soundEnabled: !settings.soundEnabled,
+                  })
+                }
               />
             ) : (
-              <div className="space-y-6 pb-28 animate-in fade-in">
-                <div className="rounded-3xl bg-slate-900 border border-slate-800 p-5 shadow-xl space-y-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
-                    Sessão do Dia
+              <div className="space-y-4 pb-28">
+                <div
+                  className="rounded-[24px] p-5 border space-y-1.5"
+                  style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                >
+                  <span
+                    className="text-xs font-semibold px-2.5 py-1 rounded-full inline-block"
+                    style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  >
+                    Full Body Alternado A/B
                   </span>
-                  <h1 className="text-2xl font-black text-white">Escolha seu Treino</h1>
-                  <p className="text-xs text-slate-400">
-                    Sessões Full Body de até 45 min, com aquecimento prévio e descanso de 60–90s.
+                  <h2 className="text-xl font-bold pt-1">Escolha a sessão de hoje</h2>
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+                    Cada sessão dura ~39 min: 6 min Pré-Hab (Squat University) → 27 min Força em
+                    Pares → 6 min Bike leve sem impacto.
                   </p>
                 </div>
 
-                {/* Workout Selector Cards */}
-                <div className="space-y-3">
-                  {(['A', 'B', 'C'] as WorkoutType[]).map((type) => {
-                    const isSuggested = type === nextWorkoutType;
-                    return (
-                      <div
-                        key={type}
-                        className={`rounded-3xl border p-5 transition space-y-3 ${
-                          isSuggested
-                            ? 'bg-gradient-to-br from-emerald-950/40 via-slate-900 to-slate-900 border-emerald-500/50 shadow-lg'
-                            : 'bg-slate-900 border-slate-800'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-black uppercase ${
-                              isSuggested
-                                ? 'bg-emerald-500 text-slate-950'
-                                : 'bg-slate-800 text-slate-300'
-                            }`}
-                          >
-                            Treino {type}
-                          </span>
-                          {isSuggested && (
-                            <span className="text-xs font-bold text-emerald-400 flex items-center gap-1">
-                              <Flame className="w-3.5 h-3.5" /> Recomendado para hoje
-                            </span>
-                          )}
-                        </div>
-
-                        <div>
-                          <h3 className="text-lg font-black text-white">
-                            {type === 'A' && 'Treino A (Puxada & Stiff)'}
-                            {type === 'B' && 'Treino B (Elevação Pélvica & Leg Press)'}
-                            {type === 'C' && 'Treino C (Mesa Flexora & Banco Alto)'}
-                          </h3>
-                          <p className="text-xs text-slate-400 mt-1">
-                            {type === 'A' && '7 exercícios • 2 bi-sets (Remada/Elevação e Face pull/Dead bug)'}
-                            {type === 'B' && '7 exercícios • 2 bi-sets (Remada peito/Crucifixo e Abdução/Prancha)'}
-                            {type === 'C' && '7 exercícios • 2 bi-sets (Elevação cabo/Remada halter e Pallof press)'}
-                          </p>
-                        </div>
-
-                        <button
-                          onClick={() => handleStartWorkout(type)}
-                          className={`w-full py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 cursor-pointer transition active:scale-98 ${
+                {(['A', 'B'] as WorkoutType[]).map((type) => {
+                  const isSuggested = type === nextWorkoutType;
+                  return (
+                    <div
+                      key={type}
+                      className="rounded-[26px] p-5 border space-y-3.5"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: isSuggested ? 'var(--accent)' : 'var(--border)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          className="px-3 py-1 rounded-full text-xs font-bold"
+                          style={
                             isSuggested
-                              ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25'
-                              : 'bg-slate-800 hover:bg-slate-700 text-white'
-                          }`}
+                              ? { backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }
+                              : { backgroundColor: 'var(--surface-2)', color: 'var(--muted)' }
+                          }
                         >
-                          <Play className="w-4 h-4 fill-current" />
-                          <span>INICIAR TREINO {type}</span>
-                        </button>
+                          Treino {type}
+                        </span>
+                        {isSuggested && (
+                          <span
+                            className="text-xs font-semibold"
+                            style={{ color: 'var(--accent)' }}
+                          >
+                            Recomendado hoje
+                          </span>
+                        )}
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )
-          )}
 
-          {/* Exercises Tab */}
+                      <div>
+                        <h3 className="text-lg font-bold">
+                          {type === 'A'
+                            ? 'Joelho Seguro & Empurrar/Puxar Horizontal'
+                            : 'Glúteo/Quadril & Plano Escapular Vertical'}
+                        </h3>
+                        <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--muted)' }}>
+                          {type === 'A'
+                            ? 'Pré-Hab torácica + serrátil + isometria de quadríceps • Leg Press, Remada Peito Apoiado, Supino Inclinado, Cadeira Flexora, Face Pull e Dead Bug.'
+                            : 'Pré-Hab Open Book + manguito + Touchdown Squat • Elevação Pélvica, Puxada Neutra, Box Squat, Desenvolvimento Plano Escapular, Abdutora e Prancha Lateral.'}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleStartWorkout(type, 0)}
+                        className="tap-btn w-full py-4 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
+                        style={
+                          isSuggested
+                            ? { backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }
+                            : { backgroundColor: 'var(--surface-2)', color: 'var(--text)' }
+                        }
+                      >
+                        <span>Iniciar Treino {type}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+
           {currentTab === 'exercises' && (
             <ExercisesView
               exercises={exercises}
@@ -239,17 +272,17 @@ export default function App() {
             />
           )}
 
-          {/* Assessments Tab */}
           {currentTab === 'assessments' && (
             <AssessmentsView
               assessments={assessments}
+              workouts={workouts}
               settings={settings}
               onSaveAssessment={handleSaveAssessment}
               onDeleteAssessment={handleDeleteAssessment}
+              onDeleteWorkout={handleDeleteWorkout}
             />
           )}
 
-          {/* Settings Tab */}
           {currentTab === 'settings' && (
             <SettingsView
               settings={settings}

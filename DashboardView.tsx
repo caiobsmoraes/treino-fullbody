@@ -1,18 +1,5 @@
-import React from 'react';
-import {
-  Calendar,
-  Flame,
-  Dumbbell,
-  Scale,
-  Ruler,
-  AlertCircle,
-  Play,
-  TrendingUp,
-  Clock,
-  CheckCircle2,
-  ChevronRight,
-  ShieldAlert,
-} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Check, ChevronRight } from 'lucide-react';
 import {
   AppProgramSettings,
   BodyAssessment,
@@ -20,311 +7,326 @@ import {
   WorkoutType,
 } from './types';
 import { getNextWorkoutType, getPeriodizationRules } from './storage';
+import { NavTab } from './Navbar';
 
 interface DashboardViewProps {
   settings: AppProgramSettings;
   workouts: WorkoutSession[];
   assessments: BodyAssessment[];
-  onStartWorkout: (type: WorkoutType) => void;
-  onNavigateTab: (tab: 'dashboard' | 'workout' | 'exercises' | 'assessments' | 'settings') => void;
+  onStartWorkout: (type: WorkoutType, initialPhase?: 0 | 1 | 2) => void;
+  onNavigateTab: (tab: NavTab) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   settings,
   workouts,
-  assessments,
   onStartWorkout,
   onNavigateTab,
 }) => {
-  // Determine last completed workout type
-  const lastWorkout = workouts.find((w) => w.completed);
-  const nextWorkoutType = getNextWorkoutType(lastWorkout?.workoutType);
+  const completedWorkouts = workouts.filter((w) => w.completed);
+  const lastWorkout = completedWorkouts[0];
+  const suggestedType = getNextWorkoutType(lastWorkout?.workoutType);
 
-  // Periodization details
+  const [selectedType, setSelectedType] = useState<WorkoutType>(suggestedType);
+
+  useEffect(() => {
+    setSelectedType(suggestedType);
+  }, [suggestedType]);
+
   const periodization = getPeriodizationRules(settings.currentWeek);
 
-  // Workouts in current week (or last 7 days)
+  // Workouts in last 7 days
   const now = new Date();
   const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const workoutsThisWeek = workouts.filter((w) => {
-    const wDate = new Date(w.date);
-    return w.completed && wDate >= oneWeekAgo;
-  });
+  const workoutsThisWeek = completedWorkouts.filter(
+    (w) => new Date(w.date) >= oneWeekAgo
+  );
 
-  // Latest assessment & quick stats
-  const latestAssessment = assessments[0]; // already sorted newest first
-  const latestFullAssessment = assessments.find((a) => !a.isQuickCheck) || latestAssessment;
+  // Build weekly cycle slots (A-B-A or B-A-B depending on current week)
+  const weeklyCycle: WorkoutType[] =
+    settings.currentWeek % 2 === 1 ? ['A', 'B', 'A'] : ['B', 'A', 'B'];
 
-  // Days since last full assessment
-  let daysSinceAssessment = 0;
-  let isAssessmentOverdue = false;
-  if (latestFullAssessment) {
-    const lastDate = new Date(latestFullAssessment.date);
-    const diffTime = Math.abs(now.getTime() - lastDate.getTime());
-    daysSinceAssessment = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    isAssessmentOverdue = daysSinceAssessment >= 90;
-  }
+  // Joint Pulse stats (latest vs previous)
+  const scapulaLogs = completedWorkouts.filter((w) => typeof w.scapulaPainLevel === 'number');
+  const kneeLogs = completedWorkouts.filter((w) => typeof w.kneePainLevel === 'number');
 
-  // Weight and waist stats
-  const currentWeight = latestAssessment?.weightKg ?? 80;
-  const currentWaist = latestAssessment?.waistUmbigo;
+  const latestScapula = scapulaLogs[0]?.scapulaPainLevel;
+  const prevScapula = scapulaLogs[1]?.scapulaPainLevel;
+  const latestKnee = kneeLogs[0]?.kneePainLevel;
+  const prevKnee = kneeLogs[1]?.kneePainLevel;
 
-  // Target progress
-  const weightDistance = currentWeight - settings.targetWeightKg;
-  const currentFatPercent = latestAssessment?.bodyFatPercent ?? 23;
-  const fatDistance = currentFatPercent - settings.targetBodyFatPercent;
+  const getTrendBadge = (latest?: number, prev?: number) => {
+    if (latest === undefined) return { label: 'Sem registro', tone: 'calm' as const };
+    if (latest > 3) return { label: 'Atenção', tone: 'danger' as const };
+    if (prev !== undefined && latest < prev) return { label: '↓ caindo', tone: 'accent' as const };
+    if (latest <= 2) return { label: 'Estável', tone: 'accent' as const };
+    return { label: 'Limite 3/10', tone: 'warm' as const };
+  };
 
-  // Workout summaries for card preview
-  const workoutDescriptions: Record<WorkoutType, { title: string; focus: string; tag: string }> = {
+  const scapulaTrend = getTrendBadge(latestScapula, prevScapula);
+  const kneeTrend = getTrendBadge(latestKnee, prevKnee);
+
+  const toneStyles = {
+    accent: { backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' },
+    warm: { backgroundColor: 'var(--warm-soft)', color: 'var(--warm)' },
+    calm: { backgroundColor: 'var(--calm-soft)', color: 'var(--calm)' },
+    danger: { backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' },
+  };
+
+  const workoutInfo: Record<WorkoutType, { title: string; subtitle: string }> = {
     A: {
-      title: 'Treino A — Costas, Posterior & Deltoides',
-      focus: 'Puxada frontal, Stiff c/ halteres, Supino inclinado, Bi-sets de remada + elevação lateral',
-      tag: 'Full Body A',
+      title: 'Treino A',
+      subtitle: 'Joelho Seguro • Empurrar & Puxar Horizontal • Posterior sem Stiff',
     },
     B: {
-      title: 'Treino B — Pélvica, Leg Press & Ombros',
-      focus: 'Elevação pélvica, Leg press 90°, Desenvolvimento, Bi-sets de remada + crucifixo inverso',
-      tag: 'Full Body B',
-    },
-    C: {
-      title: 'Treino C — Posterior, Banco Alto & Peitoral',
-      focus: 'Mesa flexora, Agachamento banco alto, Puxada neutra, Supino máquina, Elevação no cabo',
-      tag: 'Full Body C',
+      title: 'Treino B',
+      subtitle: 'Glúteo & Quadril • Puxar/Empurrar Vertical no Plano Escapular',
     },
   };
 
+  const otherType: WorkoutType = selectedType === 'A' ? 'B' : 'A';
+
   return (
-    <div className="space-y-6 pb-24 animate-in fade-in">
-      {/* Top Program Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border border-slate-700/80 p-5 shadow-xl">
-        <div className="flex items-center justify-between pb-3">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400">
-              <Flame className="w-4 h-4" />
-            </span>
-            <span className="text-xs font-black tracking-wider uppercase text-emerald-400">
-              Periodização 12 Semanas
-            </span>
+    <div className="space-y-4 pb-28">
+      {/* Weekly Consistency Card */}
+      <section
+        className="rounded-[24px] p-4 border flex items-center justify-between gap-3"
+        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+      >
+        <div>
+          <div className="text-xs font-medium" style={{ color: 'var(--muted)' }}>
+            Constância da semana
           </div>
-          <span className="rounded-full bg-slate-800/90 border border-slate-700 px-3 py-1 text-xs font-bold text-slate-300">
-            Full Body 3x/sem
-          </span>
-        </div>
-
-        <div className="mt-1">
-          <div className="flex items-baseline gap-2">
-            <h1 className="text-3xl font-black text-white tracking-tight">
-              Semana {settings.currentWeek}
-            </h1>
-            <span className="text-sm font-semibold text-slate-400">de 12</span>
+          <div className="text-base font-bold mt-0.5 tabular" style={{ color: 'var(--text)' }}>
+            {Math.min(workoutsThisWeek.length, 3)} de 3 treinos feitos
           </div>
-
-          {/* Phase Badge */}
-          <div className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-slate-800/80 border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200">
-            {periodization.isDeload ? (
-              <span className="text-amber-400 font-bold">⚠️ Semana 7: Deload (metade das séries)</span>
-            ) : periodization.isInitialRamp ? (
-              <span className="text-sky-400">Fase de Adaptação (2 séries por exercício • RIR 3)</span>
-            ) : (
-              <span className="text-emerald-400">Fase de Sobrecarga (3 séries por exercício • RIR 1–2)</span>
-            )}
-          </div>
-
-          <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-            {periodization.rirText}
-          </p>
-        </div>
-
-        {/* Weekly Progress Bar */}
-        <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-            <Calendar className="w-4 h-4 text-emerald-400" />
-            <span>Treinos feitos na semana:</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {[1, 2, 3].map((num) => {
-              const done = num <= workoutsThisWeek.length;
-              return (
-                <div
-                  key={num}
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs transition ${
-                    done
-                      ? 'bg-emerald-500 text-slate-950 font-black shadow-sm'
-                      : 'bg-slate-800 border border-slate-700 text-slate-500'
-                  }`}
-                >
-                  {done ? <CheckCircle2 className="w-4 h-4" /> : num}
-                </div>
-              );
-            })}
-            <span className="text-xs font-bold text-slate-400 ml-1">
-              {workoutsThisWeek.length}/3
-            </span>
+          <div className="text-[11px] mt-0.5" style={{ color: 'var(--muted)' }}>
+            Ciclo sugerido: {weeklyCycle.join(' → ')}
           </div>
         </div>
-      </div>
 
-      {/* Hero Next Workout Card */}
-      <div className="rounded-3xl bg-gradient-to-br from-emerald-950/40 via-slate-900 to-slate-900 border-2 border-emerald-500/40 p-5 shadow-2xl relative overflow-hidden">
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {weeklyCycle.map((slot, idx) => {
+            const done = idx < workoutsThisWeek.length;
+            return (
+              <div
+                key={idx}
+                className="w-10 h-10 rounded-2xl flex items-center justify-center text-xs font-bold"
+                style={
+                  done
+                    ? { backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }
+                    : {
+                        backgroundColor: 'var(--surface-2)',
+                        color: 'var(--muted)',
+                        border: '1px solid var(--border)',
+                      }
+                }
+              >
+                {done ? (
+                  <span className="flex items-center gap-0.5">
+                    {slot}
+                    <Check className="w-3 h-3 stroke-[3]" />
+                  </span>
+                ) : (
+                  slot
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Hero Next Session Card */}
+      <section
+        className="rounded-[28px] p-5 border space-y-4 shadow-sm"
+        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+      >
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 text-emerald-400 px-3 py-1 text-xs font-black uppercase tracking-wider">
-            <Dumbbell className="w-3.5 h-3.5" /> Próximo Treino
+          <span
+            className="text-xs font-semibold px-3 py-1 rounded-full"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            {selectedType === suggestedType ? 'Próxima sessão recomendada' : 'Sessão selecionada'}
           </span>
-          <span className="text-xs font-semibold text-slate-400">
-            Ciclo sugerido (A → B → C)
+          <span className="text-xs font-semibold tabular" style={{ color: 'var(--muted)' }}>
+            ~39 min
           </span>
         </div>
 
-        <div className="mt-4">
-          <h2 className="text-2xl font-black text-white">
-            {workoutDescriptions[nextWorkoutType].title}
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>
+            {workoutInfo[selectedType].title}
           </h2>
-          <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-            {workoutDescriptions[nextWorkoutType].focus}
+          <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--muted)' }}>
+            {workoutInfo[selectedType].subtitle}
           </p>
         </div>
 
-        {/* Start Workout Button - Big for sweaty hands */}
-        <button
-          onClick={() => onStartWorkout(nextWorkoutType)}
-          className="mt-5 w-full flex items-center justify-center gap-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-98 py-4 px-6 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/25 transition cursor-pointer"
-        >
-          <Play className="w-5 h-5 fill-current" />
-          <span>INICIAR TREINO {nextWorkoutType}</span>
-        </button>
-
-        {/* Quick alternative selector */}
-        <div className="mt-3 flex items-center justify-center gap-2 pt-2 border-t border-slate-800/80">
-          <span className="text-[11px] text-slate-400">Ou trocar para:</span>
-          {(['A', 'B', 'C'] as WorkoutType[]).map((type) => (
+        {/* 3-Stage Clickable Timeline */}
+        <div className="grid grid-cols-3 gap-2 pt-1">
+          {[
+            { phase: 0 as const, time: '01 • 6 min', name: 'Pré-Hab', sub: 'Squat U' },
+            { phase: 1 as const, time: '02 • 27 min', name: 'Força A/B', sub: '3 pares' },
+            { phase: 2 as const, time: '03 • 6 min', name: 'Bike leve', sub: 'Sem impacto' },
+          ].map((block) => (
             <button
-              key={type}
-              onClick={() => onStartWorkout(type)}
-              className={`px-3 py-1 rounded-xl text-xs font-bold transition ${
-                type === nextWorkoutType
-                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                  : 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'
-              }`}
+              key={block.phase}
+              type="button"
+              onClick={() => onStartWorkout(selectedType, block.phase)}
+              className="tap-btn rounded-2xl p-3 text-left border cursor-pointer"
+              style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
             >
-              Treino {type}
+              <div className="text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>
+                {block.time}
+              </div>
+              <div className="text-xs font-bold mt-0.5" style={{ color: 'var(--text)' }}>
+                {block.name}
+              </div>
+              <div className="text-[11px]" style={{ color: 'var(--subtle)' }}>
+                {block.sub}
+              </div>
             </button>
           ))}
         </div>
-      </div>
 
-      {/* Condromalacia Reminder Card */}
-      <div className="rounded-2xl border border-amber-500/30 bg-amber-950/20 p-4">
-        <div className="flex items-start gap-3">
-          <ShieldAlert className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
-          <div className="text-xs leading-relaxed">
-            <h4 className="font-bold text-amber-300">Regra de Saúde nos Treinos de Perna:</h4>
-            <p className="text-amber-200/90 mt-0.5">
-              "Dor tolerável até 3/10 e que some em 24h. Acima disso, reduza carga ou amplitude. Evite agachamento profundo, afundo, saltos e corrida."
-            </p>
-          </div>
-        </div>
-      </div>
+        <button
+          type="button"
+          onClick={() => onStartWorkout(selectedType, 0)}
+          className="tap-btn w-full py-4 rounded-2xl font-semibold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+          style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+        >
+          <span>Iniciar {workoutInfo[selectedType].title}</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
 
-      {/* Body Tracking & 90-Day Reminder Card */}
-      <div className="rounded-3xl bg-slate-900 border border-slate-800 p-5 shadow-lg space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Scale className="w-5 h-5 text-sky-400" />
-            <h3 className="font-bold text-base text-white">Composição Corporal</h3>
-          </div>
+        <div className="flex items-center justify-between pt-1 text-xs">
+          <span style={{ color: 'var(--subtle)' }}>Prefere alternar hoje?</span>
           <button
-            onClick={() => onNavigateTab('assessments')}
-            className="text-xs font-bold text-sky-400 hover:text-sky-300 flex items-center gap-1"
+            type="button"
+            onClick={() => setSelectedType(otherType)}
+            className="font-semibold cursor-pointer"
+            style={{ color: 'var(--accent)' }}
           >
-            Ver histórico <ChevronRight className="w-3.5 h-3.5" />
+            Trocar para Treino {otherType}
+          </button>
+        </div>
+      </section>
+
+      {/* Joint Pulse Card (Scapula + Knee) */}
+      <section
+        className="rounded-[24px] p-4 border space-y-3"
+        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+      >
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold" style={{ color: 'var(--text)' }}>
+            Pulso Articular
+          </h3>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('assessments')}
+            className="text-xs font-semibold flex items-center gap-0.5 cursor-pointer"
+            style={{ color: 'var(--accent)' }}
+          >
+            <span>Histórico</span>
+            <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* 90 Days Reminder Alert */}
-        {isAssessmentOverdue ? (
-          <div className="rounded-2xl bg-rose-950/40 border border-rose-500/50 p-3.5 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
-            <div className="text-xs">
-              <strong className="text-rose-300 font-bold">Avaliação Trimestral Pendente!</strong>
-              <p className="text-rose-200/90 mt-0.5">
-                Já se passaram {daysSinceAssessment} dias desde a última avaliação completa. Hora de atualizar circunferências e fotos!
-              </p>
-              <button
-                onClick={() => onNavigateTab('assessments')}
-                className="mt-2 inline-flex items-center gap-1 rounded-xl bg-rose-500 px-3 py-1.5 text-xs font-black text-white"
+        <div className="grid grid-cols-2 gap-2.5">
+          {/* Scapula */}
+          <div
+            className="rounded-2xl p-3 border"
+            style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+          >
+            <div className="text-[11px] font-medium" style={{ color: 'var(--muted)' }}>
+              Escápula / Ombro
+            </div>
+            <div className="flex items-baseline justify-between gap-1 mt-1.5">
+              <span className="text-xl font-bold tabular" style={{ color: 'var(--text)' }}>
+                {latestScapula !== undefined ? latestScapula : '—'}
+                {latestScapula !== undefined && (
+                  <span className="text-xs font-normal" style={{ color: 'var(--subtle)' }}>
+                    /10
+                  </span>
+                )}
+              </span>
+              <span
+                className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                style={toneStyles[scapulaTrend.tone]}
               >
-                Fazer Avaliação Agora
-              </button>
+                {scapulaTrend.label}
+              </span>
             </div>
-          </div>
-        ) : (
-          <div className="rounded-xl bg-slate-800/50 border border-slate-800 px-3 py-2 flex items-center justify-between text-xs text-slate-300">
-            <span className="flex items-center gap-1.5 text-slate-400">
-              <Clock className="w-3.5 h-3.5 text-sky-400" />
-              Próxima avaliação trimestral em:
-            </span>
-            <span className="font-bold text-sky-400">
-              {Math.max(0, 90 - daysSinceAssessment)} dias
-            </span>
-          </div>
-        )}
-
-        {/* Metrics Grid */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-slate-800/70 border border-slate-700/60 p-3.5">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Peso Atual</span>
-              <Scale className="w-3.5 h-3.5 text-sky-400" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-2xl font-black text-white">{currentWeight}</span>
-              <span className="text-xs text-slate-400">kg</span>
-            </div>
-            <div className="mt-1.5 text-[11px] font-semibold text-slate-400 flex items-center gap-1">
-              <span>Meta: 75 kg</span>
-              <span className="text-sky-400">({weightDistance > 0 ? `-${weightDistance.toFixed(1)}kg` : 'Alcançada!'})</span>
+            <div className="text-[11px] mt-1" style={{ color: 'var(--subtle)' }}>
+              Sem Stiff pendurado
             </div>
           </div>
 
-          <div className="rounded-2xl bg-slate-800/70 border border-slate-700/60 p-3.5">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Gordura Atual</span>
-              <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
+          {/* Knee */}
+          <div
+            className="rounded-2xl p-3 border"
+            style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+          >
+            <div className="text-[11px] font-medium" style={{ color: 'var(--muted)' }}>
+              Joelho
             </div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-2xl font-black text-white">{currentFatPercent}</span>
-              <span className="text-xs text-slate-400">%</span>
+            <div className="flex items-baseline justify-between gap-1 mt-1.5">
+              <span className="text-xl font-bold tabular" style={{ color: 'var(--text)' }}>
+                {latestKnee !== undefined ? latestKnee : '—'}
+                {latestKnee !== undefined && (
+                  <span className="text-xs font-normal" style={{ color: 'var(--subtle)' }}>
+                    /10
+                  </span>
+                )}
+              </span>
+              <span
+                className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                style={toneStyles[kneeTrend.tone]}
+              >
+                {kneeTrend.label}
+              </span>
             </div>
-            <div className="mt-1.5 text-[11px] font-semibold text-slate-400 flex items-center gap-1">
-              <span>Meta: 15%</span>
-              <span className="text-amber-400">({fatDistance > 0 ? `-${fatDistance.toFixed(1)}%` : 'Alcançada!'})</span>
+            <div className="text-[11px] mt-1" style={{ color: 'var(--subtle)' }}>
+              Isometria ativa
             </div>
           </div>
         </div>
 
-        {/* Waist measurement if available */}
-        {currentWaist && (
-          <div className="flex items-center justify-between rounded-2xl bg-slate-800/50 border border-slate-800 px-4 py-2.5 text-xs">
-            <span className="flex items-center gap-2 text-slate-300">
-              <Ruler className="w-4 h-4 text-emerald-400" />
-              Cintura (altura do umbigo):
-            </span>
-            <span className="font-bold text-white text-sm">{currentWaist} cm</span>
-          </div>
-        )}
-      </div>
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+          Regra de ouro: dor tolerável até{' '}
+          <strong style={{ color: 'var(--text)' }}>3/10</strong> que some em 24h. Só suba carga com
+          técnica limpa e dor ≤ 2/10.
+        </p>
+      </section>
 
-      {/* Warmup Quick reminder */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 text-xs text-slate-300">
-        <h4 className="font-bold text-white flex items-center gap-2 mb-1.5">
-          <Flame className="w-4 h-4 text-emerald-400" />
-          Aquecimento obrigatório em todas as sessões:
-        </h4>
-        <ul className="list-disc list-inside space-y-0.5 text-slate-400">
-          <li>5 min de bike ergométrica em ritmo leve/moderado</li>
-          <li>2 min de mobilidade torácica (rotações e extensão)</li>
-        </ul>
-      </div>
+      {/* Calm Periodization Phase Card */}
+      <section
+        className="rounded-[24px] p-4 border space-y-2"
+        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-bold" style={{ color: 'var(--text)' }}>
+              {periodization.phaseTitle} • Semana {settings.currentWeek} de 12
+            </div>
+            <div className="text-[11px] mt-0.5" style={{ color: 'var(--subtle)' }}>
+              Método Laércio Refundini + Squat University
+            </div>
+          </div>
+          <span
+            className="text-xs font-semibold px-2.5 py-1 rounded-full flex-shrink-0"
+            style={{
+              backgroundColor: periodization.isDeload ? 'var(--warm-soft)' : 'var(--calm-soft)',
+              color: periodization.isDeload ? 'var(--warm)' : 'var(--calm)',
+            }}
+          >
+            {periodization.phaseBadge}
+          </span>
+        </div>
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+          {periodization.rirText}
+        </p>
+      </section>
     </div>
   );
 };

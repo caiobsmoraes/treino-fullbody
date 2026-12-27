@@ -1,18 +1,14 @@
 import React, { useState } from 'react';
 import {
-  Youtube,
   Search,
   ExternalLink,
   Save,
   TrendingUp,
-  Dumbbell,
-  Play,
   Edit2,
-  Check,
-  Calendar,
   X,
+  Play,
 } from 'lucide-react';
-import { ExerciseDefinition, WorkoutSession, WorkoutType } from './types';
+import { ExerciseDefinition, WorkoutSession } from './types';
 import { getYouTubeEmbedUrl } from './storage';
 import { ChondromalaciaAlert } from './ChondromalaciaAlert';
 
@@ -22,265 +18,267 @@ interface ExercisesViewProps {
   onSaveExercise: (exercise: ExerciseDefinition) => void;
 }
 
+type LibraryFilter = 'ALL' | 'PREHAB' | 'A' | 'B';
+
 export const ExercisesView: React.FC<ExercisesViewProps> = ({
   exercises,
   workouts,
   onSaveExercise,
 }) => {
-  const [activeTab, setActiveTab] = useState<WorkoutType | 'ALL'>('ALL');
+  const [activeFilter, setActiveFilter] = useState<LibraryFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
   const [videoUrlInput, setVideoUrlInput] = useState('');
-  const [selectedExerciseForHistory, setSelectedExerciseForHistory] = useState<ExerciseDefinition | null>(null);
+  const [historyExercise, setHistoryExercise] = useState<ExerciseDefinition | null>(null);
 
-  // Filter exercises
-  const filteredExercises = exercises.filter((ex) => {
-    const matchesTab = activeTab === 'ALL' || ex.workoutType === activeTab;
-    const matchesSearch = ex.name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesTab && matchesSearch;
+  const sortedExercises = [...exercises].sort((a, b) => {
+    if (a.workoutType !== b.workoutType) return a.workoutType.localeCompare(b.workoutType);
+    if (a.phase !== b.phase) return a.phase === 'prehab' ? -1 : 1;
+    return a.order - b.order;
   });
 
-  const handleStartEditVideo = (ex: ExerciseDefinition) => {
-    setEditingVideoId(ex.id);
-    setVideoUrlInput(ex.customVideoUrl || '');
-  };
+  const filteredExercises = sortedExercises.filter((ex) => {
+    const matchesFilter =
+      activeFilter === 'ALL' ||
+      (activeFilter === 'PREHAB' && ex.phase === 'prehab') ||
+      (activeFilter === 'A' && ex.workoutType === 'A' && ex.phase === 'strength') ||
+      (activeFilter === 'B' && ex.workoutType === 'B' && ex.phase === 'strength');
+
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      ex.name.toLowerCase().includes(q) ||
+      ex.source.toLowerCase().includes(q) ||
+      ex.cue.toLowerCase().includes(q);
+
+    return matchesFilter && matchesSearch;
+  });
 
   const handleSaveVideo = (ex: ExerciseDefinition) => {
-    const updated: ExerciseDefinition = {
+    onSaveExercise({
       ...ex,
       customVideoUrl: videoUrlInput.trim() || undefined,
-    };
-    onSaveExercise(updated);
+    });
     setEditingVideoId(null);
   };
 
-  // Extract history for a specific exercise
   const getExerciseHistory = (exerciseId: string) => {
-    const historyEntries: {
-      date: string;
-      workoutType: WorkoutType;
-      maxWeight: number;
-      setsSummary: string;
-    }[] = [];
-
-    // Chronological order for graphs
-    const sortedWorkouts = [...workouts]
+    const entries: { date: string; maxWeight: number; setsSummary: string }[] = [];
+    const sorted = [...workouts]
       .filter((w) => w.completed)
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-    for (const w of sortedWorkouts) {
+    for (const w of sorted) {
       const match = w.exercises.find((e) => e.exerciseId === exerciseId);
-      if (match && match.sets.length > 0) {
-        const completedSets = match.sets.filter((s) => s.completed);
-        if (completedSets.length > 0) {
-          const maxWeight = Math.max(...completedSets.map((s) => s.weightKg));
-          const setsSummary = completedSets.map((s) => `${s.weightKg}kg×${s.reps}`).join(' | ');
-          historyEntries.push({
+      if (match) {
+        const done = match.sets.filter((s) => s.completed);
+        if (done.length > 0) {
+          entries.push({
             date: w.date.split('T')[0],
-            workoutType: w.workoutType,
-            maxWeight,
-            setsSummary,
+            maxWeight: Math.max(...done.map((s) => s.weightKg)),
+            setsSummary: done.map((s) => `${s.weightKg}kg×${s.reps}`).join(' • '),
           });
         }
       }
     }
-
-    return historyEntries;
+    return entries;
   };
 
   return (
-    <div className="space-y-6 pb-28 animate-in fade-in">
-      {/* Header */}
-      <div className="rounded-3xl bg-slate-900 border border-slate-800 p-5 shadow-xl space-y-4">
-        <div>
-          <span className="text-xs font-black uppercase tracking-wider text-rose-400">
-            Biblioteca de Movimentos
-          </span>
-          <h1 className="text-2xl font-black text-white mt-1">Exercícios & Vídeos</h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Cole links do YouTube para assistir à execução correta embutida (via youtube-nocookie) ou abra a busca direta.
-          </p>
-        </div>
-
-        {/* Search input */}
+    <div className="space-y-4 pb-28">
+      {/* Search + Clean Filter Chips */}
+      <div className="space-y-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search
+            className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+            style={{ color: 'var(--subtle)' }}
+          />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar exercício pelo nome..."
-            className="w-full bg-slate-950 border border-slate-800 rounded-2xl pl-10 pr-4 py-3 text-xs text-white focus:outline-none focus:border-rose-500"
+            placeholder="Buscar exercício, Laércio ou Squat University..."
+            className="w-full rounded-2xl pl-10 pr-4 py-3 text-xs border focus:outline-none"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--border)',
+              color: 'var(--text)',
+            }}
           />
         </div>
 
-        {/* Tab Filters */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {(['ALL', 'A', 'B', 'C'] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex-shrink-0 cursor-pointer ${
-                activeTab === tab
-                  ? 'bg-rose-500 text-white shadow-md shadow-rose-500/25'
-                  : 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'
-              }`}
-            >
-              {tab === 'ALL' ? 'Todos os Treinos' : `Treino ${tab}`}
-            </button>
-          ))}
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {[
+            { id: 'ALL' as LibraryFilter, label: 'Todos' },
+            { id: 'PREHAB' as LibraryFilter, label: 'Pré-Hab' },
+            { id: 'A' as LibraryFilter, label: 'Treino A' },
+            { id: 'B' as LibraryFilter, label: 'Treino B' },
+          ].map((tab) => {
+            const active = activeFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveFilter(tab.id)}
+                className="tap-btn px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap border cursor-pointer"
+                style={
+                  active
+                    ? {
+                        backgroundColor: 'var(--accent)',
+                        borderColor: 'transparent',
+                        color: 'var(--accent-text)',
+                      }
+                    : {
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--border)',
+                        color: 'var(--muted)',
+                      }
+                }
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Exercises List */}
-      <div className="space-y-5">
-        {filteredExercises.map((exercise) => {
-          const isEditing = editingVideoId === exercise.id;
-          const embedUrl = getYouTubeEmbedUrl(exercise.customVideoUrl);
-          const history = getExerciseHistory(exercise.id);
-          const lastMaxWeight = history.length > 0 ? history[history.length - 1].maxWeight : null;
+      {/* Exercise Cards */}
+      <div className="space-y-3">
+        {filteredExercises.map((ex) => {
+          const isEditing = editingVideoId === ex.id;
+          const embedUrl = getYouTubeEmbedUrl(ex.customVideoUrl);
+          const groupLabel =
+            ex.phase === 'prehab' ? `Pré-Hab ${ex.workoutType}` : `Treino ${ex.workoutType}`;
 
           return (
             <div
-              key={exercise.id}
-              className="rounded-3xl bg-slate-900 border border-slate-800 p-5 shadow-lg space-y-4"
+              key={ex.id}
+              className="rounded-[24px] p-4 border space-y-3"
+              style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
             >
-              {/* Exercise Header */}
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-slate-800 px-2 py-0.5 text-xs font-black text-rose-400">
-                      Treino {exercise.workoutType}
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
+                      style={
+                        ex.source === 'Squat University'
+                          ? { backgroundColor: 'var(--calm-soft)', color: 'var(--calm)' }
+                          : { backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }
+                      }
+                    >
+                      {ex.source}
                     </span>
-                    <h2 className="text-lg font-black text-white">{exercise.name}</h2>
-                    {exercise.bisetGroup && (
-                      <span className="rounded-full bg-sky-500/20 text-sky-400 px-2.5 py-0.5 text-[10px] font-bold">
-                        Bi-set {exercise.bisetGroup}
-                      </span>
-                    )}
-                    {exercise.isLegExercise && (
-                      <span className="rounded-full bg-amber-500/20 text-amber-300 px-2 py-0.5 text-[10px] font-bold">
-                        Perna
-                      </span>
-                    )}
+                    <span className="text-[11px] font-medium" style={{ color: 'var(--subtle)' }}>
+                      {groupLabel}
+                    </span>
                   </div>
-
-                  <p className="text-xs text-slate-400">
-                    Faixa: {exercise.defaultSets} séries de {exercise.minReps} a {exercise.maxReps}{' '}
-                    {exercise.unit === 'seconds' ? 'segundos' : 'repetições'}
-                  </p>
+                  <h2 className="text-base font-bold leading-snug" style={{ color: 'var(--text)' }}>
+                    {ex.name}
+                  </h2>
+                  <div className="text-xs font-medium" style={{ color: 'var(--subtle)' }}>
+                    {ex.defaultSets} séries • {ex.minReps}
+                    {ex.maxReps !== ex.minReps ? `–${ex.maxReps}` : ''}{' '}
+                    {ex.unit === 'seconds' ? 'seg' : 'reps'}
+                  </div>
                 </div>
 
-                {/* History button */}
-                <button
-                  onClick={() => setSelectedExerciseForHistory(exercise)}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition flex-shrink-0 cursor-pointer"
-                  title="Ver evolução de carga"
+                {ex.phase === 'strength' && (
+                  <button
+                    type="button"
+                    onClick={() => setHistoryExercise(ex)}
+                    className="tap-btn px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 flex-shrink-0 cursor-pointer"
+                    style={{ backgroundColor: 'var(--surface-2)', color: 'var(--accent)' }}
+                  >
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    <span>Cargas</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Execution Cue */}
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+                {ex.cue}
+              </p>
+
+              {/* Compact Joint Reminder where relevant */}
+              {ex.isLegExercise && <ChondromalaciaAlert compact variant="knee" />}
+
+              {/* Embedded custom video if saved */}
+              {embedUrl && (
+                <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black">
+                  <iframe
+                    src={embedUrl}
+                    title={`Execução: ${ex.name}`}
+                    className="w-full h-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              )}
+
+              {/* Custom YouTube URL Editor */}
+              {isEditing ? (
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={videoUrlInput}
+                    onChange={(e) => setVideoUrlInput(e.target.value)}
+                    placeholder="Cole o link do YouTube (watch, shorts ou youtu.be)..."
+                    className="flex-1 rounded-xl px-3 py-2 text-xs border focus:outline-none"
+                    style={{
+                      backgroundColor: 'var(--surface-2)',
+                      borderColor: 'var(--border)',
+                      color: 'var(--text)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleSaveVideo(ex)}
+                    className="tap-btn px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Salvar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingVideoId(null)}
+                    className="tap-btn px-2.5 py-2 rounded-xl text-xs cursor-pointer"
+                    style={{ backgroundColor: 'var(--surface-2)', color: 'var(--muted)' }}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <div
+                  className="flex items-center justify-between pt-2.5 border-t gap-2"
+                  style={{ borderColor: 'var(--border)' }}
                 >
-                  <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Evolução</span>
-                </button>
-              </div>
+                  <a
+                    href={ex.customVideoUrl || ex.youtubeSearchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-semibold flex items-center gap-1.5"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>{embedUrl ? 'Abrir no YouTube' : `Buscar em ${ex.source}`}</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
 
-              {/* Chondromalacia note if leg exercise */}
-              {exercise.isLegExercise && <ChondromalaciaAlert compact />}
-
-              {/* Video Player or Search Banner */}
-              <div className="rounded-2xl overflow-hidden bg-slate-950 border border-slate-800/80 p-3 space-y-3">
-                {embedUrl ? (
-                  <div className="space-y-2">
-                    <div className="aspect-video w-full rounded-xl overflow-hidden bg-black shadow-inner">
-                      <iframe
-                        src={embedUrl}
-                        title={`Execução: ${exercise.name}`}
-                        className="w-full h-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 px-1">
-                      <span className="text-emerald-400 font-semibold flex items-center gap-1">
-                        <Check className="w-3.5 h-3.5" /> Vídeo embutido ativo (youtube-nocookie)
-                      </span>
-                      <button
-                        onClick={() => handleStartEditVideo(exercise)}
-                        className="text-slate-400 hover:text-white underline"
-                      >
-                        Trocar link
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-2">
-                    <div className="space-y-0.5">
-                      <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                        <Youtube className="w-4 h-4 text-rose-500" />
-                        Nenhum vídeo específico salvo
-                      </span>
-                      <p className="text-[11px] text-slate-400">
-                        Clique abaixo para ver execuções no YouTube ou cole uma URL personalizada.
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <a
-                        href={exercise.youtubeSearchUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-bold transition flex-shrink-0"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        Buscar no YouTube
-                      </a>
-
-                      <button
-                        onClick={() => handleStartEditVideo(exercise)}
-                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition flex-shrink-0 cursor-pointer"
-                      >
-                        Colar Link
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Edit Video URL Field */}
-                {isEditing && (
-                  <div className="pt-2 border-t border-slate-800 space-y-2">
-                    <label className="text-xs font-semibold text-slate-300 block">
-                      Cole a URL do vídeo do YouTube:
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        type="url"
-                        value={videoUrlInput}
-                        onChange={(e) => setVideoUrlInput(e.target.value)}
-                        placeholder="https://www.youtube.com/watch?v=..."
-                        className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"
-                      />
-                      <button
-                        onClick={() => handleSaveVideo(exercise)}
-                        className="flex items-center gap-1 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs transition"
-                      >
-                        <Save className="w-3.5 h-3.5" /> Salvar
-                      </button>
-                      <button
-                        onClick={() => setEditingVideoId(null)}
-                        className="px-3 py-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white text-xs font-bold"
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Last recorded weight indicator */}
-              {lastMaxWeight !== null && (
-                <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
-                  <span>Carga máxima recente:</span>
-                  <span className="font-mono font-bold text-emerald-400 text-sm">
-                    {lastMaxWeight} kg
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingVideoId(ex.id);
+                      setVideoUrlInput(ex.customVideoUrl || '');
+                    }}
+                    className="text-xs font-medium flex items-center gap-1 cursor-pointer"
+                    style={{ color: 'var(--muted)' }}
+                  >
+                    <Edit2 className="w-3 h-3" />
+                    <span>{ex.customVideoUrl ? 'Trocar link' : 'Salvar vídeo'}</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -288,109 +286,72 @@ export const ExercisesView: React.FC<ExercisesViewProps> = ({
         })}
       </div>
 
-      {/* History and Progression Modal */}
-      {selectedExerciseForHistory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-slate-900 border border-slate-800 p-5 shadow-2xl text-white max-h-[85vh] flex flex-col animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800 flex-shrink-0">
+      {/* Exercise Load History Modal */}
+      {historyExercise && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3"
+          style={{ backgroundColor: 'rgba(27,33,30,0.45)', backdropFilter: 'blur(4px)' }}
+        >
+          <div
+            className="w-full max-w-md rounded-[28px] p-5 space-y-4 shadow-2xl border max-h-[80vh] overflow-y-auto"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--border)',
+              color: 'var(--text)',
+            }}
+          >
+            <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="text-[11px] font-black uppercase text-emerald-400 tracking-wider">
-                  Histórico de Progressão
-                </span>
-                <h3 className="text-lg font-black text-white">
-                  {selectedExerciseForHistory.name}
-                </h3>
+                <div className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+                  Histórico de Cargas
+                </div>
+                <h3 className="text-base font-bold mt-0.5">{historyExercise.name}</h3>
               </div>
               <button
-                onClick={() => setSelectedExerciseForHistory(null)}
-                className="p-1 rounded-full text-slate-400 hover:text-white"
+                type="button"
+                onClick={() => setHistoryExercise(null)}
+                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                style={{ backgroundColor: 'var(--surface-2)', color: 'var(--muted)' }}
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="overflow-y-auto py-4 space-y-4 flex-1">
-              {(() => {
-                const history = getExerciseHistory(selectedExerciseForHistory.id);
-
-                if (history.length === 0) {
-                  return (
-                    <div className="p-8 text-center text-slate-400 text-xs space-y-2">
-                      <Dumbbell className="w-8 h-8 text-slate-600 mx-auto" />
-                      <p>Nenhuma sessão concluída com este exercício ainda.</p>
-                      <p className="text-slate-500">
-                        As cargas salvas durante os treinos aparecerão aqui com gráficos de evolução.
-                      </p>
-                    </div>
-                  );
-                }
-
-                const maxRecorded = Math.max(...history.map((h) => h.maxWeight));
-                const minRecorded = Math.min(...history.map((h) => h.maxWeight));
-
+            {(() => {
+              const hist = getExerciseHistory(historyExercise.id);
+              if (hist.length === 0) {
                 return (
-                  <div className="space-y-4">
-                    {/* Visual Bar Progression */}
-                    <div className="rounded-2xl bg-slate-950 p-4 border border-slate-800 space-y-3">
-                      <div className="flex justify-between text-xs text-slate-400">
-                        <span>Evolução da Carga Máxima (kg)</span>
-                        <span className="font-bold text-emerald-400">
-                          Recorde: {maxRecorded} kg
-                        </span>
-                      </div>
-
-                      <div className="space-y-2">
-                        {history.map((entry, idx) => {
-                          const percent = maxRecorded > 0 ? (entry.maxWeight / maxRecorded) * 100 : 0;
-                          return (
-                            <div key={idx} className="space-y-1">
-                              <div className="flex justify-between text-[11px] font-mono text-slate-300">
-                                <span>{entry.date} (Treino {entry.workoutType})</span>
-                                <span className="font-bold text-white">{entry.maxWeight} kg</span>
-                              </div>
-                              <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
-                                <div
-                                  className="h-full bg-gradient-to-r from-sky-500 to-emerald-400 rounded-full"
-                                  style={{ width: `${percent}%` }}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Detailed entries list */}
-                    <div className="space-y-2">
-                      <h4 className="text-xs font-bold text-slate-300">Sessões Anteriores:</h4>
-                      {history.slice().reverse().map((entry, idx) => (
-                        <div
-                          key={idx}
-                          className="rounded-2xl bg-slate-800/60 border border-slate-700/60 p-3 text-xs space-y-1"
-                        >
-                          <div className="flex justify-between text-slate-300 font-bold">
-                            <span>{entry.date} • Treino {entry.workoutType}</span>
-                            <span className="text-emerald-400 font-mono">{entry.maxWeight} kg máx</span>
-                          </div>
-                          <p className="text-[11px] font-mono text-slate-400">
-                            {entry.setsSummary}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <p className="text-xs py-6 text-center" style={{ color: 'var(--muted)' }}>
+                    Nenhuma sessão registrada para este exercício ainda. Assim que você concluir seu
+                    primeiro treino, a progressão aparecerá aqui!
+                  </p>
                 );
-              })()}
-            </div>
-
-            <div className="pt-3 border-t border-slate-800 flex-shrink-0">
-              <button
-                onClick={() => setSelectedExerciseForHistory(null)}
-                className="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold"
-              >
-                Fechar
-              </button>
-            </div>
+              }
+              return (
+                <div className="space-y-2">
+                  {hist.map((entry, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-2xl p-3 flex items-center justify-between text-xs"
+                      style={{ backgroundColor: 'var(--surface-2)' }}
+                    >
+                      <div>
+                        <div className="font-semibold tabular">{entry.date}</div>
+                        <div className="mt-0.5" style={{ color: 'var(--muted)' }}>
+                          {entry.setsSummary}
+                        </div>
+                      </div>
+                      <span
+                        className="font-bold tabular px-2.5 py-1 rounded-full"
+                        style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                      >
+                        {entry.maxWeight} kg
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

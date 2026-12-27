@@ -1,38 +1,92 @@
 @import "tailwindcss";
 
 @layer base {
+  :root {
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+
+    /* Claro Orgânico — Wellness & Longevidade */
+    --bg: #F6F4EF;
+    --surface: #FFFFFF;
+    --surface-2: #EFECE5;
+    --border: #E5E0D5;
+    --text: #1B211E;
+    --muted: #5F6B64;
+    --subtle: #849089;
+    --accent: #2C5E4A;
+    --accent-hover: #244D3D;
+    --accent-soft: #E5F0EB;
+    --accent-text: #FFFFFF;
+    --warm: #C4764E;
+    --warm-soft: #F9EDE6;
+    --calm: #3E6B7C;
+    --calm-soft: #E6F0F4;
+    --danger: #B84A39;
+    --danger-soft: #FBEAE7;
+    --nav-bg: rgba(255, 255, 255, 0.92);
+  }
+
   html {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
-    background-color: #020617;
-    color: #f8fafc;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, sans-serif;
   }
 
   body {
     overscroll-behavior-y: contain;
+    background-color: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+}
 
-  /* Safe Area variables for modern iOS */
-  :root {
-    --sat: env(safe-area-inset-top, 0px);
-    --sab: env(safe-area-inset-bottom, 0px);
-  }
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 .pb-safe {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
 
-@keyframes bounceSubtle {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
+/* Ergonomic Range Slider for Joint Pain Check-in */
+input[type="range"].wellness-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  outline: none;
 }
 
-.animate-bounce-subtle {
-  animation: bounceSubtle 2s infinite ease-in-out;
+input[type="range"].wellness-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  border: 3px solid var(--surface);
+  box-shadow: 0 2px 8px rgba(27, 33, 30, 0.22);
+}
+
+input[type="range"].wellness-range::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  border: 3px solid var(--surface);
+  box-shadow: 0 2px 8px rgba(27, 33, 30, 0.22);
+}
+
+.tap-btn {
+  transition: transform 120ms ease, opacity 120ms ease, background-color 150ms ease;
+}
+
+.tap-btn:active {
+  transform: scale(0.97);
 }
