@@ -1050,50 +1050,61 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
               </button>
             </div>
 
-            {getYouTubeEmbedUrl(activeVideoEx.customVideoUrl) && (
-              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black">
-                <iframe
-                  src={getYouTubeEmbedUrl(activeVideoEx.customVideoUrl)!}
-                  title={activeVideoEx.name}
-                  className="w-full h-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            )}
+            {(() => {
+              const directUrl = activeVideoEx.customVideoUrl || activeVideoEx.defaultVideoUrl;
+              const embedUrl = getYouTubeEmbedUrl(directUrl);
+              return (
+                <>
+                  {embedUrl && (
+                    <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-inner">
+                      <iframe
+                        src={embedUrl}
+                        title={activeVideoEx.name}
+                        className="w-full h-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    </div>
+                  )}
 
-            <div className="rounded-2xl p-4 space-y-1.5" style={{ backgroundColor: 'var(--surface-2)' }}>
-              <div className="text-xs font-bold">Ponto-chave de execução</div>
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-                {activeVideoEx.cue}
-              </p>
-              {activeVideoEx.notes && (
-                <p className="text-[11px] pt-1" style={{ color: 'var(--subtle)' }}>
-                  Obs.: {activeVideoEx.notes}
-                </p>
-              )}
-            </div>
+                  <div
+                    className="rounded-2xl p-4 space-y-1.5"
+                    style={{ backgroundColor: 'var(--surface-2)' }}
+                  >
+                    <div className="text-xs font-bold">Ponto-chave de execução</div>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+                      {activeVideoEx.cue}
+                    </p>
+                    {activeVideoEx.notes && (
+                      <p className="text-[11px] pt-1" style={{ color: 'var(--subtle)' }}>
+                        Obs.: {activeVideoEx.notes}
+                      </p>
+                    )}
+                  </div>
 
-            <div className="flex gap-2">
-              <a
-                href={activeVideoEx.customVideoUrl || activeVideoEx.youtubeSearchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="tap-btn flex-1 py-3.5 rounded-2xl text-xs font-semibold flex items-center justify-center gap-1.5"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-              >
-                <span>Abrir no YouTube</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-              <button
-                type="button"
-                onClick={() => setActiveVideoEx(null)}
-                className="tap-btn px-4 py-3.5 rounded-2xl text-xs font-semibold cursor-pointer"
-                style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-              >
-                Fechar
-              </button>
-            </div>
+                  <div className="flex gap-2">
+                    <a
+                      href={directUrl || activeVideoEx.youtubeSearchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="tap-btn flex-1 py-3.5 rounded-2xl text-xs font-semibold flex items-center justify-center gap-1.5"
+                      style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                    >
+                      <span>Abrir vídeo no YouTube</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setActiveVideoEx(null)}
+                      className="tap-btn px-4 py-3.5 rounded-2xl text-xs font-semibold cursor-pointer"
+                      style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+                    >
+                      Fechar
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
