@@ -26,6 +26,7 @@ export interface ExerciseDefinition {
   tagTone?: 'accent' | 'warm' | 'calm';
   source: ExerciseSource;
   cue: string; // Dica curta de postura/execução visível direto no card
+  defaultVideoUrl: string; // URL direta verificada do vídeo exato do exercício
   youtubeSearchUrl: string;
   customVideoUrl?: string;
   notes?: string;

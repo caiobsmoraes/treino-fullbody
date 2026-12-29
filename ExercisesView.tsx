@@ -7,9 +7,10 @@ import {
   Edit2,
   X,
   Play,
+  RotateCcw,
 } from 'lucide-react';
 import { ExerciseDefinition, WorkoutSession } from './types';
-import { getYouTubeEmbedUrl } from './storage';
+import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from './storage';
 import { ChondromalaciaAlert } from './ChondromalaciaAlert';
 
 interface ExercisesViewProps {
@@ -29,6 +30,7 @@ export const ExercisesView: React.FC<ExercisesViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
   const [videoUrlInput, setVideoUrlInput] = useState('');
+  const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
   const [historyExercise, setHistoryExercise] = useState<ExerciseDefinition | null>(null);
 
   const sortedExercises = [...exercises].sort((a, b) => {
@@ -60,6 +62,16 @@ export const ExercisesView: React.FC<ExercisesViewProps> = ({
       customVideoUrl: videoUrlInput.trim() || undefined,
     });
     setEditingVideoId(null);
+    setPlayingVideoId(ex.id);
+  };
+
+  const handleResetVideo = (ex: ExerciseDefinition) => {
+    onSaveExercise({
+      ...ex,
+      customVideoUrl: undefined,
+    });
+    setEditingVideoId(null);
+    setPlayingVideoId(null);
   };
 
   const getExerciseHistory = (exerciseId: string) => {
@@ -146,7 +158,10 @@ export const ExercisesView: React.FC<ExercisesViewProps> = ({
       <div className="space-y-3">
         {filteredExercises.map((ex) => {
           const isEditing = editingVideoId === ex.id;
-          const embedUrl = getYouTubeEmbedUrl(ex.customVideoUrl);
+          const isPlaying = playingVideoId === ex.id;
+          const directVideoUrl = ex.customVideoUrl || ex.defaultVideoUrl;
+          const embedUrl = getYouTubeEmbedUrl(directVideoUrl, isPlaying);
+          const thumbUrl = getYouTubeThumbnailUrl(directVideoUrl);
           const groupLabel =
             ex.phase === 'prehab' ? `Pré-Hab ${ex.workoutType}` : `Treino ${ex.workoutType}`;
 
@@ -201,54 +216,102 @@ export const ExercisesView: React.FC<ExercisesViewProps> = ({
                 {ex.cue}
               </p>
 
-              {/* Compact Joint Reminder where relevant */}
-              {ex.isLegExercise && <ChondromalaciaAlert compact variant="knee" />}
-
-              {/* Embedded custom video if saved */}
+              {/* Exact Exercise Video Preview / On-Demand Embedded Player */}
               {embedUrl && (
-                <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black">
-                  <iframe
-                    src={embedUrl}
-                    title={`Execução: ${ex.name}`}
-                    className="w-full h-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
+                <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black relative">
+                  {isPlaying ? (
+                    <iframe
+                      src={embedUrl}
+                      title={`Execução: ${ex.name}`}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPlayingVideoId(ex.id)}
+                      className="w-full h-full relative group cursor-pointer block text-left"
+                      aria-label={`Assistir vídeo de ${ex.name}`}
+                    >
+                      {thumbUrl && (
+                        <img
+                          src={thumbUrl}
+                          alt={`Vídeo demonstrativo: ${ex.name}`}
+                          loading="lazy"
+                          className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition"
+                        />
+                      )}
+                      <div
+                        className="absolute inset-0 flex items-center justify-center"
+                        style={{ backgroundColor: 'rgba(27, 33, 30, 0.25)' }}
+                      >
+                        <span
+                          className="w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition group-hover:scale-105"
+                          style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                        >
+                          <Play className="w-6 h-6 fill-current ml-0.5" />
+                        </span>
+                      </div>
+                      <span
+                        className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                        style={{ backgroundColor: 'rgba(27, 33, 30, 0.78)', color: '#FFFFFF' }}
+                      >
+                        Toque para assistir aqui
+                      </span>
+                    </button>
+                  )}
                 </div>
               )}
 
+              {/* Compact Joint Reminder where relevant */}
+              {ex.isLegExercise && <ChondromalaciaAlert compact variant="knee" />}
+
               {/* Custom YouTube URL Editor */}
               {isEditing ? (
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    value={videoUrlInput}
-                    onChange={(e) => setVideoUrlInput(e.target.value)}
-                    placeholder="Cole o link do YouTube (watch, shorts ou youtu.be)..."
-                    className="flex-1 rounded-xl px-3 py-2 text-xs border focus:outline-none"
-                    style={{
-                      backgroundColor: 'var(--surface-2)',
-                      borderColor: 'var(--border)',
-                      color: 'var(--text)',
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleSaveVideo(ex)}
-                    className="tap-btn px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>Salvar</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingVideoId(null)}
-                    className="tap-btn px-2.5 py-2 rounded-xl text-xs cursor-pointer"
-                    style={{ backgroundColor: 'var(--surface-2)', color: 'var(--muted)' }}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      value={videoUrlInput}
+                      onChange={(e) => setVideoUrlInput(e.target.value)}
+                      placeholder="Cole outro link do YouTube (watch, shorts ou youtu.be)..."
+                      className="flex-1 rounded-xl px-3 py-2 text-xs border focus:outline-none"
+                      style={{
+                        backgroundColor: 'var(--surface-2)',
+                        borderColor: 'var(--border)',
+                        color: 'var(--text)',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleSaveVideo(ex)}
+                      className="tap-btn px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-text)' }}
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Salvar</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingVideoId(null)}
+                      className="tap-btn px-2.5 py-2 rounded-xl text-xs cursor-pointer"
+                      style={{ backgroundColor: 'var(--surface-2)', color: 'var(--muted)' }}
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  {ex.customVideoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => handleResetVideo(ex)}
+                      className="text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                      style={{ color: 'var(--muted)' }}
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Restaurar vídeo padrão verificado</span>
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div
@@ -256,14 +319,14 @@ export const ExercisesView: React.FC<ExercisesViewProps> = ({
                   style={{ borderColor: 'var(--border)' }}
                 >
                   <a
-                    href={ex.customVideoUrl || ex.youtubeSearchUrl}
+                    href={directVideoUrl || ex.youtubeSearchUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs font-semibold flex items-center gap-1.5"
                     style={{ color: 'var(--accent)' }}
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>{embedUrl ? 'Abrir no YouTube' : `Buscar em ${ex.source}`}</span>
+                    <span>Abrir vídeo no YouTube</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
 
@@ -277,7 +340,7 @@ export const ExercisesView: React.FC<ExercisesViewProps> = ({
                     style={{ color: 'var(--muted)' }}
                   >
                     <Edit2 className="w-3 h-3" />
-                    <span>{ex.customVideoUrl ? 'Trocar link' : 'Salvar vídeo'}</span>
+                    <span>{ex.customVideoUrl ? 'Editar meu link' : 'Trocar vídeo'}</span>
                   </button>
                 </div>
               )}

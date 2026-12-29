@@ -10,7 +10,7 @@ import {
 
 const DB_NAME = 'treino_fullbody_db';
 const DB_VERSION = 1;
-export const CURRENT_PROGRAM_VERSION = 2;
+export const CURRENT_PROGRAM_VERSION = 3;
 
 const ytSearch = (q: string) =>
   `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
@@ -18,6 +18,7 @@ const ytSearch = (q: string) =>
 /**
  * Novo Plano Full Body A/B — Longevidade & Blindagem Articular (3x/sem • ~39 min)
  * Combina progressão dupla eficiente (Laércio Refundini) + pré-hab articular (Squat University)
+ * Todos os 18 exercícios possuem vídeo direto verificado para o movimento exato.
  */
 export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
   // ==========================================
@@ -39,7 +40,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Squat University',
     cue: 'Abre a coluna torácica travada do computador para a escápula deslizar limpa durante todo o treino.',
     notes: '10 repetições lentas expirando ao estender.',
-    youtubeSearchUrl: ytSearch('Squat University thoracic extension bench foam roller'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=9Y11Kc0E0og',
+    youtubeSearchUrl: ytSearch('Foam Roller Thoracic Extension'),
   },
   {
     id: 'a_prehab_scapular_pushup',
@@ -57,7 +59,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Squat University',
     cue: 'Ativa o serrátil anterior e tira sobrecarga da espinha da escápula. Mantenha ombros longe das orelhas.',
     notes: '2 séries de 10 repetições controladas, sem dor.',
-    youtubeSearchUrl: ytSearch('Squat University serratus anterior wall slide scapular push up'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=WIdjSjzNS2A',
+    youtubeSearchUrl: ytSearch('Serratus Wall Slides'),
   },
   {
     id: 'a_prehab_isometria_quad',
@@ -75,7 +78,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Squat University',
     cue: 'Cadeira extensora isométrica em ângulo indolor (~60°) ou Wall Sit alto. Reduz sensibilidade da patela antes do Leg Press.',
     notes: '2 séries de 35 a 40 segundos sem dor articular.',
-    youtubeSearchUrl: ytSearch('Squat University patellofemoral pain isometric quad wall sit'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=dDITcGSZeZU',
+    youtubeSearchUrl: ytSearch('Wall sit for knee pain isometric'),
   },
 
   // ==========================================
@@ -100,7 +104,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Laércio Refundini',
     cue: 'Pés levemente mais altos na plataforma, amplitude confortável (~90°), sem dor aguda e sem tirar o quadril do banco.',
     notes: 'Amplitude até ~90°. Só progrida carga com dor ≤ 2/10.',
-    youtubeSearchUrl: ytSearch('Laercio Refundini leg press 45 execucao correta joelho'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=adPY6cd4h58',
+    youtubeSearchUrl: ytSearch('Laercio Refundini leg press 45 execucao correta'),
   },
   {
     id: 'a_remada_peito_apoiado',
@@ -122,7 +127,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Laércio Refundini',
     cue: 'Peito firme no apoio da máquina, puxe fechando as escápulas para baixo e para trás — zero encolhimento de trapézio.',
     notes: 'Excelente para postura de computador sem sobrecarregar lombar.',
-    youtubeSearchUrl: ytSearch('Laercio Refundini remada maquina peito apoiado execucao'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=QyvIEdEHzHc',
+    youtubeSearchUrl: ytSearch('Como fazer remada maquina peito apoiado execucao'),
   },
   {
     id: 'a_supino_inclinado_halteres',
@@ -143,7 +149,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     tagTone: 'calm',
     source: 'Laércio Refundini',
     cue: 'Banco inclinado leve (15–30°), pegada neutra/45° e cotovelos ligeiramente à frente do tronco para proteger o ombro.',
-    youtubeSearchUrl: ytSearch('Laercio Refundini supino inclinado halteres execucao correta ombro'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=UwN7yfCwsYk',
+    youtubeSearchUrl: ytSearch('Laercio Refundini supino inclinado halteres execucao'),
   },
   {
     id: 'a_cadeira_flexora',
@@ -163,7 +170,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     tagTone: 'accent',
     source: 'Laércio Refundini',
     cue: 'Fortalece posterior de coxa com 0% de tração pendurada na espinha da escápula. Controle bem a fase excêntrica.',
-    youtubeSearchUrl: ytSearch('Laercio Refundini cadeira flexora mesa flexora execucao correta'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=pTUfuTLoTQU',
+    youtubeSearchUrl: ytSearch('Laercio Refundini cadeira flexora execucao correta'),
   },
   {
     id: 'a_face_pull',
@@ -185,7 +193,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Squat University',
     cue: 'Puxe leve na direção da testa com ombros baixos. Se rotação externa incomodar hoje, troque por Crucifixo Inverso na máquina.',
     notes: 'Sem pressa e sem encolher os ombros.',
-    youtubeSearchUrl: ytSearch('Squat University face pull shoulder blade posture'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=jvwPfCguVQM',
+    youtubeSearchUrl: ytSearch('Face pull na polia corda execucao correta'),
   },
   {
     id: 'a_dead_bug',
@@ -206,6 +215,7 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Squat University',
     cue: 'Lombar colada no colchonete o tempo todo. Solte o ar devagar ao estender braço e perna opostos.',
     notes: '8 repetições por lado (peso corporal).',
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=0XVbn86Btj0',
     youtubeSearchUrl: ytSearch('Squat University dead bug core stability'),
   },
 
@@ -228,7 +238,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Squat University',
     cue: 'Deitado de lado com joelhos dobrados, abra o braço devagar acompanhando com o olhar para soltar peitoral e torácica.',
     notes: '8 repetições lentas por lado.',
-    youtubeSearchUrl: ytSearch('Squat University open book thoracic mobility'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=peeW19ofFUg',
+    youtubeSearchUrl: ytSearch('Thoracic Rotation Open Book mobility'),
   },
   {
     id: 'b_prehab_rotacao_externa',
@@ -246,7 +257,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Squat University',
     cue: 'Toalha dobrada entre cotovelo e costela. Carga bem leve, apenas na amplitude 100% sem dor (ou Band Pull-Apart).',
     notes: '2 séries de 12 por lado — foco em estabilidade, não peso.',
-    youtubeSearchUrl: ytSearch('Squat University shoulder external rotation towel cuff'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=ci727TUmr80',
+    youtubeSearchUrl: ytSearch('Cable External Rotation shoulder rotator cuff'),
   },
   {
     id: 'b_prehab_touchdown',
@@ -263,7 +275,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Squat University',
     cue: 'Desça devagar tocando o calcanhar no chão e mantendo o joelho alinhado com o 2º dedo do pé (sem cair para dentro).',
     notes: '2 séries de 8 por lado em step baixo, controle total.',
-    youtubeSearchUrl: ytSearch('Squat University single leg touchdown squat knee pain'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=Nj6c9ELsquY',
+    youtubeSearchUrl: ytSearch('Squat University touchdown squat knee pain'),
   },
 
   // ==========================================
@@ -287,7 +300,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     tagTone: 'accent',
     source: 'Laércio Refundini',
     cue: 'Segure 1 segundo no topo contraindo glúteo sem hiperestender a lombar. Zero peso pendurado nos ombros.',
-    youtubeSearchUrl: ytSearch('Laercio Refundini elevacao pelvica hip thrust execucao correta'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=np35bxrQqRI',
+    youtubeSearchUrl: ytSearch('Elevacao pelvica hip thrust execucao correta'),
   },
   {
     id: 'b_puxada_neutra',
@@ -308,7 +322,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     tagTone: 'calm',
     source: 'Laércio Refundini',
     cue: 'Use triângulo ou barra neutra. Inicie deprimindo as escápulas para baixo antes de puxar os cotovelos.',
-    youtubeSearchUrl: ytSearch('Laercio Refundini puxada frente pegada neutra triangulo execucao'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=vUu_4jBxM1c',
+    youtubeSearchUrl: ytSearch('Laercio Refundini puxada triangulo pegada neutra'),
   },
   {
     id: 'b_box_squat',
@@ -329,7 +344,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Squat University',
     cue: 'Sente com controle sem despencar no banco, joelhos seguindo a linha dos pés. Progrida carga só com dor ≤ 2/10.',
     notes: 'Altura confortável sem agachamento profundo.',
-    youtubeSearchUrl: ytSearch('Squat University box squat knee pain control'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=rRihE4weYg4',
+    youtubeSearchUrl: ytSearch('Squat University How to Box Squat'),
   },
   {
     id: 'b_desenvolvimento_escapular',
@@ -350,7 +366,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     tagTone: 'calm',
     source: 'Laércio Refundini',
     cue: 'Halteres sentado ou máquina convergente com pegada neutra e cotovelos 30° à frente do corpo (muito mais seguro pro ombro).',
-    youtubeSearchUrl: ytSearch('Laercio Refundini desenvolvimento halteres plano escapular ombro'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=6SbZlzMXYoI',
+    youtubeSearchUrl: ytSearch('Laercio Refundini desenvolvimento halteres ombro'),
   },
   {
     id: 'b_cadeira_abdutora',
@@ -370,7 +387,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     tagTone: 'warm',
     source: 'Squat University',
     cue: 'Tronco firme, movimento controlado sem tranco. Fortalece o glúteo médio, que estabiliza o alinhamento do joelho.',
-    youtubeSearchUrl: ytSearch('Laercio Refundini cadeira abdutora execucao correta gluteo medio'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=e2gmqTG1OgQ',
+    youtubeSearchUrl: ytSearch('Como fazer cadeira abdutora execucao correta'),
   },
   {
     id: 'b_prancha_lateral',
@@ -392,7 +410,8 @@ export const DEFAULT_EXERCISES: ExerciseDefinition[] = [
     source: 'Squat University',
     cue: 'Alinhe ombro, quadril e tornozelo (ou faça com joelhos dobrados para começar). Sem deixar o quadril cair.',
     notes: '30 a 40 segundos por lado (ou Pallof Press 10/lado).',
-    youtubeSearchUrl: ytSearch('Squat University McGill side plank core stability'),
+    defaultVideoUrl: 'https://www.youtube.com/watch?v=VAPN4CmUWqk',
+    youtubeSearchUrl: ytSearch('McGill Big 3 Side Plank core stability'),
   },
 ];
 
@@ -487,7 +506,7 @@ class StorageService {
         !settings?.programVersion ||
         settings.programVersion < CURRENT_PROGRAM_VERSION ||
         exercises.length === 0 ||
-        exercises.some((e) => !e.phase || !e.source);
+        exercises.some((e) => !e.phase || !e.source || !e.defaultVideoUrl);
 
       if (needsProgramMigration) {
         // Preserve any custom video URLs matched by exercise name
@@ -749,9 +768,14 @@ class StorageService {
     });
 
     if (Array.isArray(data.exercises) && data.exercises.every((e) => e.phase && e.source)) {
+      const defaultsById = new Map(DEFAULT_EXERCISES.map((d) => [d.id, d]));
       await this.clearExercises();
       for (const ex of data.exercises) {
-        await this.saveExercise(ex);
+        const def = defaultsById.get(ex.id);
+        await this.saveExercise({
+          ...ex,
+          defaultVideoUrl: ex.defaultVideoUrl || def?.defaultVideoUrl || '',
+        });
       }
     }
 
@@ -817,10 +841,10 @@ export function getPeriodizationRules(weekNumber: number) {
 }
 
 /**
- * YouTube Helper
- * Extracts ID and returns embed URL using youtube-nocookie.com
+ * YouTube Helpers
+ * Extracts video ID, thumbnail URL, and privacy-enhanced embed URL (youtube-nocookie.com)
  */
-export function getYouTubeEmbedUrl(url?: string): string | null {
+export function getYouTubeVideoId(url?: string): string | null {
   if (!url) return null;
   try {
     const trimmed = url.trim();
@@ -828,12 +852,25 @@ export function getYouTubeEmbedUrl(url?: string): string | null {
       /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/;
     const match = trimmed.match(regExp);
     if (match && match[1]) {
-      return `https://www.youtube-nocookie.com/embed/${match[1]}?rel=0&modestbranding=1`;
+      return match[1];
     }
   } catch {
     return null;
   }
   return null;
+}
+
+export function getYouTubeThumbnailUrl(url?: string): string | null {
+  const id = getYouTubeVideoId(url);
+  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null;
+}
+
+export function getYouTubeEmbedUrl(url?: string, autoplay = false): string | null {
+  const id = getYouTubeVideoId(url);
+  if (!id) return null;
+  return `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1${
+    autoplay ? '&autoplay=1' : ''
+  }`;
 }
 
 /**
